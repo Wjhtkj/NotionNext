@@ -46,7 +46,7 @@ const normalizeHref = href => {
  * 菜单沿用 NotionNext 的既有菜单体系（含自定义菜单 customNav / customMenu）。
  */
 export const Header = props => {
-  const { post } = props
+  const { post, onCommandPalette } = props
   const { locale } = useGlobal()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -467,6 +467,17 @@ export const Header = props => {
             2) 容器 height:100% + 相对定位，面板的 top:100% 仍落在
                nav 底边上，不会因为容器只有 32px 高而探进导航栏里。 */}
         <span className='nav-actions'>
+          {/* ⌘K 命令面板的点击入口（快捷键在 CommandPalette 内注册） */}
+          <button
+            type='button'
+            className='command-trigger'
+            aria-label='打开命令面板'
+            title='搜索 / 跳转（Ctrl+K）'
+            onClick={onCommandPalette}>
+            <i className='fas fa-magnifying-glass' aria-hidden='true' />
+            <kbd>⌘K</kbd>
+          </button>
+
           {/* 专门的深浅色切换按钮（一步到位，不用再展开下拉面板选主题） */}
           <ThemeToggle />
 

@@ -25,6 +25,13 @@ const Style = () => {
     siteConfig('ARONA_NAV_STAGGER', true, CONFIG) ? MOTION_CSS.navStagger : '',
     siteConfig('ARONA_404_EGG', true, CONFIG) ? MOTION_CSS.egg404 : ''
   ].join('\n')
+
+  /* 交互组件（命令面板 / 图片骨架）的样式同样按开关注入 */
+  const uiCSS = [
+    siteConfig('ARONA_COMMAND_PALETTE', true, CONFIG) ? UI_CSS.palette : '',
+    siteConfig('ARONA_IMAGE_SHIMMER', true, CONFIG) ? UI_CSS.shimmer : ''
+  ].join('\n')
+
   return <style jsx global>{`
     /* ==================================================================
        字体
@@ -2884,6 +2891,7 @@ const Style = () => {
       }
     }
 
+    ${uiCSS}
     ${motionCSS}
     ${themeConsoleStyle('arona', CONFIG)}
   `}</style>
@@ -3364,6 +3372,184 @@ const MOTION_CSS = {
     @keyframes arona-404-char-in {
       from { opacity: 0; transform: translateY(8px); }
       to   { opacity: 1; transform: none; }
+    }
+  `
+}
+
+/* ====================================================================
+   交互组件样式（2026-11-22）
+   --------------------------------------------------------------------
+   与 MOTION_CSS 一样按开关注入：关掉开关时规则完全不进页面。
+   两个组件都只用 opacity / transform 做动画，遵守现有动效体系。
+   ==================================================================== */
+const UI_CSS = {
+  palette: `
+    .arona-header .nav-actions .command-trigger {
+      display: flex; align-items: center; gap: 6px;
+      min-width: 32px; height: 32px; padding: 0 8px;
+      border: 1px solid rgba(var(--blue-shadow-color), .28);
+      border-radius: 10px;
+      background: rgba(var(--blue-shadow-color), .07);
+      color: var(--font-color-grey);
+      cursor: pointer;
+      transition:
+        background-color var(--arona-dur-fast) var(--arona-ease-inout),
+        transform var(--arona-dur-fast) var(--arona-ease-out);
+    }
+    .arona-header .nav-actions .command-trigger:hover {
+      background: rgba(var(--blue-shadow-color), .16);
+      transform: translateY(-1px);
+    }
+    .arona-header .nav-actions .command-trigger kbd {
+      font-family: inherit; font-size: 10px; line-height: 1;
+      padding: 3px 4px; border-radius: 5px;
+      background: rgba(var(--blue-shadow-color), .12);
+    }
+    @media (max-width: 768px) {
+      .arona-header .nav-actions .command-trigger kbd { display: none; }
+    }
+
+    .arona-command-overlay {
+      position: fixed; inset: 0; z-index: 260;
+      display: flex; align-items: flex-start; justify-content: center;
+      padding: 14vh 16px 16px;
+      background: rgba(12, 22, 38, .3);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      animation: arona-cmd-fade var(--arona-dur-fast) var(--arona-ease-out);
+    }
+    @keyframes arona-cmd-fade {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    .arona-command-panel {
+      display: flex; flex-direction: column;
+      width: min(620px, calc(100vw - 32px));
+      max-height: min(560px, 72vh);
+      overflow: hidden;
+      border-radius: 18px;
+      border: 1px solid rgba(var(--blue-shadow-color), .3);
+      background: var(--foreground-color);
+      box-shadow: 0 18px 60px rgba(10, 20, 40, .28);
+      animation: arona-cmd-in var(--arona-dur-base) var(--arona-ease-out);
+    }
+    @keyframes arona-cmd-in {
+      from { opacity: 0; transform: translateY(-10px) scale(.985); }
+      to   { opacity: 1; transform: none; }
+    }
+    .arona-command-search {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(var(--blue-shadow-color), .16);
+    }
+    .arona-command-search > i { color: var(--color-blue); font-size: 15px; }
+    .arona-command-search input {
+      flex: 1; min-width: 0; border: 0; outline: 0;
+      background: transparent;
+      color: var(--font-color-grey);
+      font-family: inherit; font-size: 15px;
+    }
+    .arona-command-search input::placeholder { opacity: .55; }
+    .arona-command-search kbd,
+    .arona-command-foot kbd {
+      font-family: inherit; font-size: 11px; line-height: 1;
+      padding: 3px 6px; border-radius: 6px;
+      background: rgba(var(--blue-shadow-color), .12);
+      color: var(--font-color-grey);
+    }
+    .arona-command-results {
+      flex: 1; min-height: 0; overflow-y: auto;
+      padding: 8px;
+    }
+    .arona-command-empty {
+      padding: 28px 12px; text-align: center;
+      color: var(--font-color-grey); opacity: .6; font-size: 14px;
+    }
+    .arona-command-item {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 10px 12px;
+      border: 0; border-radius: 11px;
+      background: transparent;
+      color: var(--font-color-grey);
+      font-family: inherit; font-size: 14px; text-align: left;
+      cursor: pointer;
+      animation: arona-cmd-item var(--arona-dur-fast) var(--arona-ease-out) backwards;
+      transition: background-color var(--arona-dur-fast) var(--arona-ease-inout);
+    }
+    @keyframes arona-cmd-item {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 1; transform: none; }
+    }
+    .arona-command-item.is-active,
+    .arona-command-item:hover {
+      background: rgba(var(--blue-shadow-color), .13);
+    }
+    .arona-command-item .cmd-icon {
+      width: 18px; text-align: center; color: var(--color-blue); font-size: 13px;
+    }
+    .arona-command-item .cmd-title {
+      flex: 1; min-width: 0; overflow: hidden;
+      white-space: nowrap; text-overflow: ellipsis;
+    }
+    .arona-command-item .cmd-hint {
+      font-size: 12px; opacity: .5; white-space: nowrap;
+    }
+    .arona-command-item .cmd-arrow {
+      font-size: 11px; opacity: 0;
+      transform: translateX(-4px);
+      transition:
+        opacity var(--arona-dur-fast) var(--arona-ease-out),
+        transform var(--arona-dur-fast) var(--arona-ease-out);
+    }
+    .arona-command-item.is-active .cmd-arrow { opacity: .75; transform: none; }
+    .arona-command-foot {
+      display: flex; align-items: center; gap: 14px;
+      padding: 9px 16px;
+      border-top: 1px solid rgba(var(--blue-shadow-color), .16);
+      font-size: 11px; color: var(--font-color-grey); opacity: .72;
+    }
+    .arona-command-foot .cmd-count { margin-left: auto; }
+  `,
+
+  /* 骨架覆盖层：不碰 img 自身属性，避免与阅读流 scale / 进场 opacity 冲突 */
+  shimmer: `
+    .arona-shimmer-host { position: relative; }
+    .arona-shimmer-host::before,
+    .arona-shimmer-host::after {
+      content: ''; position: absolute; inset: 0;
+      pointer-events: none; z-index: 2;
+      transition: opacity var(--arona-dur-base) var(--arona-ease-out);
+    }
+    .arona-shimmer-host::before {
+      background: rgba(180, 198, 220, .26);
+    }
+    .arona-shimmer-host::after {
+      background: linear-gradient(
+        100deg,
+        transparent 25%,
+        rgba(255, 255, 255, .42) 50%,
+        transparent 75%
+      );
+      transform: translateX(-100%);
+      animation: arona-shimmer-sweep 1.5s linear infinite;
+    }
+    html.dark .arona-shimmer-host::before { background: rgba(150, 170, 210, .16); }
+    html.dark .arona-shimmer-host::after {
+      background: linear-gradient(
+        100deg,
+        transparent 25%,
+        rgba(255, 255, 255, .16) 50%,
+        transparent 75%
+      );
+    }
+    @keyframes arona-shimmer-sweep {
+      from { transform: translateX(-100%); }
+      to   { transform: translateX(100%); }
+    }
+    .arona-shimmer-host.is-loaded::before,
+    .arona-shimmer-host.is-loaded::after {
+      opacity: 0;
+      animation: none;
     }
   `
 }

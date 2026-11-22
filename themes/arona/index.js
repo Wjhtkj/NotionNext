@@ -10,7 +10,7 @@ import { useGlobal } from '@/lib/global'
 import { isBrowser } from '@/lib/utils'
 import { Transition } from '@headlessui/react'
 import { useRouter } from 'next/router'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { BackToTop } from './components/BackToTop'
 import { Banner } from './components/Banner'
 import BlogListArchive from './components/BlogListArchive'
@@ -19,9 +19,11 @@ import { BlogListScroll } from './components/BlogListScroll'
 import Catalog from './components/Catalog'
 import ClickFireworks from './components/ClickFireworks'
 import ClickRipple from './components/ClickRipple'
+import CommandPalette from './components/CommandPalette'
 import { DetailBreath } from './components/DetailBreath'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
+import ImageShimmer from './components/ImageShimmer'
 import LinkMicro from './components/LinkMicro'
 import { PointerGlow } from './components/PointerGlow'
 import { PostLock } from './components/PostLock'
@@ -46,6 +48,7 @@ import { Style } from './style'
 const LayoutBase = props => {
   const { children, post } = props
   const { onLoading, fullWidth, isDarkMode, updateDarkMode } = useGlobal()
+  const router = useRouter()
 
   const SHOW_SPLASH = siteConfig('ARONA_SPLASH', true, CONFIG)
   const SHOW_FIREWORKS = siteConfig('ARONA_FIREWORKS', true, CONFIG)
@@ -59,6 +62,23 @@ const LayoutBase = props => {
   const SHOW_READING_FLOW = siteConfig('ARONA_READING_FLOW', true, CONFIG)
   const SHOW_COUNTER_BREATH = siteConfig('ARONA_COUNTER_BREATH', true, CONFIG)
   const SHOW_LINK_MICRO = siteConfig('ARONA_LINK_MICRO', true, CONFIG)
+  const SHOW_COMMAND_PALETTE = siteConfig('ARONA_COMMAND_PALETTE', true, CONFIG)
+  const SHOW_IMAGE_SHIMMER = siteConfig('ARONA_IMAGE_SHIMMER', true, CONFIG)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+
+  /* ⌘K 的全局快捷键在 CommandPalette 内注册；它关闭时通过自定义事件
+     通知这里打开（组件常驻，事件监听不随 open 卸载）。路由切换顺手关面板。 */
+  useEffect(() => {
+    if (!SHOW_COMMAND_PALETTE) return undefined
+    const open = () => setPaletteOpen(true)
+    const close = () => setPaletteOpen(false)
+    document.addEventListener('arona:open-command', open)
+    router?.events?.on('routeChangeComplete', close)
+    return () => {
+      document.removeEventListener('arona:open-command', open)
+      router?.events?.off('routeChangeComplete', close)
+    }
+  }, [SHOW_COMMAND_PALETTE, router])
 
   // 将 NotionNext 的深色状态同步到 <html> 的 class 与 theme 属性（供 CSS 变量切换）
   useEffect(() => {
@@ -107,6 +127,8 @@ const LayoutBase = props => {
       {SHOW_COUNTER_BREATH && <DetailBreath />}
       {/* 链接微交互：标题 # 锚点点击复制（12，下划线部分纯 CSS） */}
       {SHOW_LINK_MICRO && <LinkMicro />}
+      {/* 图片骨架微光：只给承载容器加覆盖层，不碰 img 的 transform/opacity */}
+      {SHOW_IMAGE_SHIMMER && <ImageShimmer />}
       {/* Spine 看板娘 */}
       {SHOW_SPINE && <SpinePlayer />}
 
@@ -114,7 +136,7 @@ const LayoutBase = props => {
       <Banner {...props} />
 
       {/* 玻璃导航 */}
-      <Header {...props} />
+      <Header {...props} onCommandPalette={() => setPaletteOpen(true)} />
 
       {/* 主体 */}
       <main className='arona-main'>
@@ -146,6 +168,15 @@ const LayoutBase = props => {
 
       {/* 回到顶部 */}
       {SHOW_TOTOP && <BackToTop />}
+
+      {/* ⌘K 命令面板：常驻挂载才能监听全局快捷键，关闭时不渲染内容 */}
+      {SHOW_COMMAND_PALETTE && (
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          {...props}
+        />
+      )}
     </div>
   )
 }

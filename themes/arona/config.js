@@ -110,6 +110,10 @@ const CONFIG = {
   ARONA_NAV_STAGGER: true,      // 13 导航子菜单逐项错峰展开
   ARONA_404_EGG: true,          // 14 404 页彩蛋：图片漂浮 + 文案逐字浮现
 
+  // ===== 交互扩展（2026-11-22）=====
+  ARONA_COMMAND_PALETTE: true,  // ⌘K / Ctrl+K 命令面板
+  ARONA_IMAGE_SHIMMER: true,    // 图片加载骨架微光
+
   // ===== Spine 看板娘 =====
   ARONA_SPINE_ENABLE: true,
   /* 参考站的 ARONA_SPINE_BASE / ARONA_SPINE_VOICE_LANG 在本主题里不生效：
