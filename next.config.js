@@ -1,6 +1,12 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const BLOG = require('./blog.config')
+/* 浏览器静态资源缓存时长的唯一来源。配置值非法时回退 7 天，
+   避免把 max-age=abc / max-age=0 下发给 CDN 和浏览器。 */
+const BROWSER_CACHE_TTL = (() => {
+  const value = Number(BLOG.BROWSER_CACHE_TTL)
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 604800
+})()
 const { extractLangPrefix } = require('./lib/utils/pageId')
 const { isExport } = require('./lib/utils/buildMode')
 const { getStaticPageGenerationTimeoutSec } = require('./lib/build/buildEnv')
@@ -326,15 +332,49 @@ const nextConfig = {
     ? undefined
     : () => {
       return [
+        /* 只有带内容 hash 的构建产物才敢标 immutable */
+        {
+          source: '/_next/static/:path*',
+          headers: [
+            {
+              key: 'Cache-Control',
+              value: `public, max-age=${BROWSER_CACHE_TTL}, immutable`
+            }
+          ]
+        },
+        /* 以下路径没有 hash，给长缓存但不给 immutable，改了还能到期刷新 */
         {
           source: '/vendor/fontawesome/:path*',
           headers: [
             {
               key: 'Cache-Control',
-              value: 'public, max-age=31536000, immutable'
+              value: `public, max-age=${BROWSER_CACHE_TTL}`
             }
           ]
         },
+        ...[
+          '/favicon.ico',
+          '/favicon.svg',
+          '/avatar.png',
+          '/manifest.json',
+          '/icon-192.png',
+          '/icon-512.png',
+          '/icon-192-maskable.png',
+          '/icon-512-maskable.png',
+          '/arona/:path*',
+          '/themes/:path*',
+          '/svg/:path*'
+        ].map(source => ({
+          source,
+          headers: [
+            {
+              key: 'Cache-Control',
+              value: `public, max-age=${BROWSER_CACHE_TTL}`
+            }
+          ]
+        })),
+        /* 全局规则只写 CORS：千万别在这里加 Cache-Control，
+           它会命中 HTML 和 /api，导致发版后文章不更新。 */
         {
           source: '/:path*{/}?',
           headers: [

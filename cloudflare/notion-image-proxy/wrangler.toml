@@ -2,6 +2,7 @@ name = "notion-image-proxy"
 main = "worker.mjs"
 compatibility_date = "2026-07-22"
 
+# 绑定自有域名（Zone 在同一 CF 账号下，wrangler 会自动加 DNS 记录）
 routes = [
-  { pattern = "cdn.tangly1024.com", custom_domain = true }
+  { pattern = "img.wjhtkjwz.eu.org", custom_domain = true }
 ]

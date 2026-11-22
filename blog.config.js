@@ -30,7 +30,7 @@ const BLOG = {
     'Wjhtkj, Endless, 博客, 折腾, 技术, 生活, Notion', // 网站关键词 英文逗号隔开
   BLOG_FAVICON: process.env.NEXT_PUBLIC_FAVICON || '/favicon.ico', // blog favicon 配置, 默认使用 /public/favicon.ico，支持在线图片，如 https://img.imesong.com/favicon.png
   AVATAR: process.env.NEXT_PUBLIC_AVATAR || '/avatar.png', // 站点头像，默认使用 /public/avatar.png；Notion 配置表中设置 AVATAR 可覆盖
-  PWA_ENABLE: process.env.NEXT_PUBLIC_PWA_ENABLE || false, // 是否启用 PWA 安装入口；也可在 Notion_Config 中配置 PWA_ENABLE=true
+  PWA_ENABLE: process.env.NEXT_PUBLIC_PWA_ENABLE || true, // 是否启用 PWA 安装入口；env 或 Notion_Config 中设为 false 可关闭
   PWA_NAME: process.env.NEXT_PUBLIC_PWA_NAME || '', // PWA 安装名称；默认读取站点标题，通常无需单独配置
   PWA_SHORT_NAME: process.env.NEXT_PUBLIC_PWA_SHORT_NAME || '', // PWA 短名称；默认读取站点标题，通常无需单独配置
   PWA_ICON: process.env.NEXT_PUBLIC_PWA_ICON || '', // PWA 页面图标（apple-touch-icon / favicon 回退）；不控制 manifest 安装图标，manifest 使用内置尺寸合规的 PNG
