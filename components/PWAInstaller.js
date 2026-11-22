@@ -30,16 +30,18 @@ const PWAInstaller = ({ NOTION_CONFIG }) => {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {})
     }
 
-    if (document.readyState === 'complete') {
+    /* 不等 window.load：本站字体体积大，load 可能被拖几十秒，
+       PWA 安装与缓存能力应该尽早可用。DOMContentLoaded 就够了。 */
+    if (document.readyState !== 'loading') {
       register()
     } else {
       loadHandler = register
-      window.addEventListener('load', loadHandler, { once: true })
+      window.addEventListener('DOMContentLoaded', loadHandler, { once: true })
     }
 
     return () => {
       cancelled = true
-      if (loadHandler) window.removeEventListener('load', loadHandler)
+      if (loadHandler) window.removeEventListener('DOMContentLoaded', loadHandler)
     }
   }, [enabled])
 
