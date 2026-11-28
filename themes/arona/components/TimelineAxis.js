@@ -114,6 +114,9 @@ export const TimelineAxis = () => {
         else groups.push({ key, year: h.year, month: h.month, items: [h] })
       }
 
+      /* 节点沿中轴上下交错：全局序号决定卡片在线上方还是下方，
+         跨月份连续计数，避免每个月都从同一侧重头开始。 */
+      let seq = 0
       const body = groups
         .map(
           g => `
@@ -121,17 +124,19 @@ export const TimelineAxis = () => {
           <div class="arona-tl-month">${g.year} · ${g.month} 月</div>
           <div class="arona-tl-row">
             ${g.items
-              .map(
-                h => `
-            <div class="arona-tl-node" data-arona-tl>
+              .map(h => {
+                const side = seq++ % 2 === 0 ? 'is-above' : 'is-below'
+                return `
+            <div class="arona-tl-node ${side}" data-arona-tl>
               <div class="arona-tl-card">
                 <span class="arona-tl-date">${esc(h.date.slice(5))}</span>
                 <span class="arona-tl-text">${esc(h.title)}</span>
                 <a class="arona-tl-jump" href="#${esc(h.anchor)}" title="跳到日志原文">跳原文 ↗</a>
               </div>
-              <div class="arona-tl-stem" aria-hidden="true"><span class="arona-tl-dot"></span></div>
+              <span class="arona-tl-stem" aria-hidden="true"></span>
+              <span class="arona-tl-dot" aria-hidden="true"></span>
             </div>`
-              )
+              })
               .join('')}
           </div>
         </section>`

@@ -3462,14 +3462,17 @@ const MOTION_CSS = {
       transition: max-height var(--arona-dur-slow) var(--arona-ease-out),
                   opacity var(--arona-dur-fast) var(--arona-ease-inout);
     }
-    .arona-tl.is-expanded .arona-tl-body { max-height: 300px; opacity: 1; }
-    /* 横向轨道：节点从左到右，可横向滑动 */
+    .arona-tl.is-expanded .arona-tl-body { max-height: 360px; opacity: 1; }
+    /* 横向轨道：节点从左到右，可横向滑动。每个节点固定高度，卡片沿中轴上下交错 */
     .arona-tl-track {
+      position: relative;
       display: flex;
       gap: 0;
       overflow-x: auto;
       overflow-y: hidden;
-      padding: 4px 16px 10px;
+      padding: 26px 16px 12px;
+      min-height: 282px;
+      box-sizing: border-box;
       scrollbar-width: thin;
       scrollbar-color: rgba(var(--tl-shadow-rgb), 0.3) transparent;
       scroll-snap-type: x proximity;
@@ -3481,42 +3484,62 @@ const MOTION_CSS = {
     }
     .arona-tl-group {
       display: flex;
-      flex-direction: column;
       flex: 0 0 auto;
+      position: relative;
     }
     .arona-tl-month {
-      margin: 0 0 7px 16px;
+      position: absolute;
+      top: -17px;
+      left: 16px;
       font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.5px;
       color: var(--tl-accent);
       white-space: nowrap;
+      z-index: 2;
     }
     .arona-tl-row { display: flex; }
     .arona-tl-node {
+      position: relative;
       flex: 0 0 auto;
-      width: 164px;
-      display: flex;
-      flex-direction: column;
-      scroll-snap-align: start;
+      width: 152px;
+      height: 244px;
+      scroll-snap-align: center;
       opacity: 0;
       transform: translateY(10px);
       transition: opacity var(--arona-dur-base) var(--arona-ease-out),
                   transform var(--arona-dur-base) var(--arona-ease-out);
     }
     .arona-tl-node.is-in { opacity: 1; transform: none; }
+    /* 每个节点自带一段中轴线，相邻节点首尾相接拼成贯穿长轴（跨月份也连续） */
+    .arona-tl-node::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(var(--tl-shadow-rgb), 0.3);
+    }
     .arona-tl-card {
-      position: relative;
-      height: 92px;
-      margin-right: 10px;
-      padding: 11px 13px;
+      position: absolute;
+      left: 4px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: 96px;
+      padding: 10px 12px;
       border-radius: 12px;
       background: rgba(var(--tl-shadow-rgb), 0.08);
       border: 1px solid rgba(var(--tl-shadow-rgb), 0.22);
       box-shadow: 0 5px 16px rgba(var(--tl-shadow-rgb), 0.12);
+      box-sizing: border-box;
     }
+    .arona-tl-node.is-above .arona-tl-card { bottom: calc(50% + 16px); }
+    .arona-tl-node.is-below .arona-tl-card { top: calc(50% + 16px); }
     .arona-tl-date {
-      display: inline-block;
+      display: block;
+      flex: 0 0 auto;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.6px;
@@ -3524,20 +3547,21 @@ const MOTION_CSS = {
     }
     .arona-tl-text {
       display: -webkit-box;
-      -webkit-line-clamp: 2;
+      -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
       overflow: hidden;
       margin-top: 5px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       line-height: 1.45;
       color: var(--tl-text);
     }
     .arona-tl-jump {
-      position: absolute;
-      left: 13px;
-      bottom: 9px;
-      font-size: 10.5px;
+      display: block;
+      flex: 0 0 auto;
+      margin-top: auto;
+      padding-top: 5px;
+      font-size: 10px;
       font-weight: 500;
       text-decoration: none;
       color: var(--tl-accent);
@@ -3545,19 +3569,23 @@ const MOTION_CSS = {
       transition: opacity var(--arona-dur-fast) var(--arona-ease-inout);
     }
     .arona-tl-jump:hover { opacity: 1; }
-    /* 横向轴：每个节点的 stem 上边框首尾相接，拼成一条贯穿的线 */
+    /* stem：从卡片垂直到中轴的短连接线；dot 落在中轴上 */
     .arona-tl-stem {
-      position: relative;
-      height: 22px;
-      margin-top: 9px;
-      border-top: 2px solid rgba(var(--tl-shadow-rgb), 0.3);
+      position: absolute;
+      left: 14px;
+      width: 2px;
+      height: 16px;
+      background: rgba(var(--tl-shadow-rgb), 0.35);
     }
+    .arona-tl-node.is-above .arona-tl-stem { top: calc(50% - 16px); }
+    .arona-tl-node.is-below .arona-tl-stem { top: 50%; }
     .arona-tl-dot {
       position: absolute;
-      top: -8px;
-      left: 14px;
+      top: 50%;
+      left: 9px;
       width: 12px;
       height: 12px;
+      transform: translateY(-50%);
       border-radius: 50%;
       background: var(--tl-accent);
       border: 2px solid var(--tl-surface);
@@ -3575,7 +3603,7 @@ const MOTION_CSS = {
     @media (max-width: 640px) {
       .arona-tl-toggle { padding: 10px 12px; gap: 8px; }
       .arona-tl-sub { font-size: 10px; }
-      .arona-tl-node { width: 148px; }
+      .arona-tl-node { width: 142px; }
     }
     @media (prefers-reduced-motion: reduce) {
       .arona-tl-node { transition: none; opacity: 1; transform: none; }
