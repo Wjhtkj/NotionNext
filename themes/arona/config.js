@@ -114,6 +114,9 @@ const CONFIG = {
   ARONA_COMMAND_PALETTE: true,  // ⌘K / Ctrl+K 命令面板
   ARONA_IMAGE_SHIMMER: true,    // 图片加载骨架微光
 
+  // ===== 内容模块（2026-11-28）=====
+  ARONA_TIMELINE_AXIS: true,    // 日志页顶部「大事记」长轴：扫描日期标题、月份分组、渐显与跳转
+
   // ===== Spine 看板娘 =====
   ARONA_SPINE_ENABLE: true,
   /* 参考站的 ARONA_SPINE_BASE / ARONA_SPINE_VOICE_LANG 在本主题里不生效：

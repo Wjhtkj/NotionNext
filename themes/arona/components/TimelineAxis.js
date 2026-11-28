@@ -1,0 +1,216 @@
+'use client'
+
+import { useRouter } from 'next/router'
+import { useEffect } from 'react'
+
+/**
+ * 大事记长轴：日志页顶部的时间线模块
+ *
+ * 数据源 = 现有日志页正文里的 `### YYYY-MM-DD｜标题`（Notion heading_3 → react-notion-x 渲染成 h3）。
+ * 不改任何 Notion 写作习惯 —— 你照旧写日志，组件负责读出来、正序排列、画成轴。
+ *
+ * 三条不变量：
+ * · 只读 DOM、只加自己的 DOM，不动日志正文结构（除了给命中的标题补 id 供跳转）；
+ * · 没跑 JS 时就是普通日志页，天然正确 —— 长轴是渐进增强，不是内容本身；
+ * · 只在日志页激活（slug = log），其他页面连扫描都不做，零开销。
+ *
+ * 组件范式沿用 DetailBreath：IntersectionObserver 渐显 + WeakSet 防重 +
+ * MutationObserver 兜底异步渲染 + routeChangeComplete 重扫 + 完整 cleanup。
+ */
+
+const LOG_SLUG = 'log'
+/* 同时认全角｜与半角|，兼容历史条目 */
+const DATE_TITLE = /^(\d{4})-(\d{1,2})-(\d{1,2})\s*[｜|]\s*(.+)$/
+/* react-notion-x 标题：外层 .notion-h 容器（带锚点 id，勿覆盖），内层 h1~h4 是真标题。
+   线上实测日期标题是 ####（h4）。优先取内层 h1~h4，取不到再退回容器。 */
+const HEADING_SELECTOR = 'h1, h2, h3, h4'
+const CONTAINER_HEADING_SELECTOR = '.notion-h'
+const AXIS_ROOT_ID = 'arona-timeline-axis'
+const CONTENT_SELECTORS = ['#article-wrapper', '.arona-content', '#notion-article']
+
+const isLogPage = asPath => {
+  const path = (asPath || '').split(/[?#]/)[0].replace(/\/+$/, '')
+  return path === `/${LOG_SLUG}` || path.endsWith(`/${LOG_SLUG}`)
+}
+
+/* 从标题元素里提取 {date, month, title}；不是日期标题就返回 null */
+const parseHeading = el => {
+  const text = (el.textContent || '').trim()
+  const m = text.match(DATE_TITLE)
+  if (!m) return null
+  const [, y, mo, d, rest] = m
+  const month = Number(mo)
+  const day = Number(d)
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null
+  const date = `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  return { year: y, month, day, date, title: rest.trim(), el }
+}
+
+/* 转义用户内容，避免 innerHTML 注入 */
+const esc = s =>
+  String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+export const TimelineAxis = () => {
+  const router = useRouter()
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    if (!isLogPage(router.asPath)) return undefined
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const findContainer = () => {
+      for (const sel of CONTENT_SELECTORS) {
+        const el = document.querySelector(sel)
+        if (el) return el
+      }
+      return null
+    }
+
+    let axisEl = null
+    let io = null
+    let mo = null
+    let syncRaf = 0
+
+    const build = container => {
+      if (!container || document.getElementById(AXIS_ROOT_ID)) return false
+
+      /* 收集所有日期标题，去重。优先取内层 h1~h4（不带 notion 锚点 id，补 id 安全）；
+         若该版本 react-notion-x 没有内层 h 标签，再退回 .notion-h 容器。 */
+      const seen = new Set()
+      const headings = []
+      const collect = selector => {
+        for (const el of container.querySelectorAll(selector)) {
+          const h = parseHeading(el)
+          if (!h) continue
+          const key = `${h.date}|${h.title}`
+          if (seen.has(key)) continue
+          seen.add(key)
+          headings.push(h)
+        }
+      }
+      collect(HEADING_SELECTOR)
+      /* 只有当内层一条都没抓到时，才退回容器，避免给同一标题补两次 id */
+      if (!headings.length) collect(CONTAINER_HEADING_SELECTOR)
+      if (!headings.length) return false
+
+      /* 正序：早 → 晚；同日按原文先后 */
+      headings.sort((a, b) => a.date.localeCompare(b.date))
+
+      /* 给每条标题补 id 供「跳原文」；已有 id 则用现成的 */
+      headings.forEach((h, i) => {
+        if (!h.el.id) {
+          h.anchor = `log-${h.date.replace(/-/g, '')}-${i}`
+          h.el.id = h.anchor
+        } else {
+          h.anchor = h.el.id
+        }
+      })
+
+      /* 按月份分组 */
+      const groups = []
+      for (const h of headings) {
+        const key = `${h.year}-${String(h.month).padStart(2, '0')}`
+        const last = groups[groups.length - 1]
+        if (last && last.key === key) last.items.push(h)
+        else groups.push({ key, year: h.year, month: h.month, items: [h] })
+      }
+
+      const nav = groups
+        .map(g => `<a class="arona-tl-nav-item" href="#arona-tl-m-${g.key}">${g.month} 月</a>`)
+        .join('')
+
+      const body = groups
+        .map(
+          g => `
+        <section class="arona-tl-group" id="arona-tl-m-${g.key}">
+          <div class="arona-tl-group-label">${g.year} · ${g.month} 月</div>
+          ${g.items
+            .map(
+              (h, idx) => `
+          <div class="arona-tl-item${reduceMotion ? ' is-in' : ''}" data-arona-tl>
+            <span class="arona-tl-dot" aria-hidden="true"></span>
+            <div class="arona-tl-card">
+              <span class="arona-tl-date">${esc(h.date.slice(5))}</span>
+              <span class="arona-tl-text">${esc(h.title)}</span>
+              <a class="arona-tl-jump" href="#${esc(h.anchor)}" title="跳到日志原文">跳原文 ↗</a>
+            </div>
+          </div>`
+            )
+            .join('')}
+        </section>`
+        )
+        .join('')
+
+      const root = document.createElement('div')
+      root.id = AXIS_ROOT_ID
+      root.className = 'arona-tl'
+      root.innerHTML = `
+        <div class="arona-tl-head">
+          <div class="arona-tl-title">大 事 记</div>
+          <div class="arona-tl-sub">${headings.length} 条记录 · 时间正序</div>
+        </div>
+        <nav class="arona-tl-nav" aria-label="月份导航">${nav}</nav>
+        <div class="arona-tl-track">${body}</div>
+        <div class="arona-tl-end">▼ 以下为完整日志（最新在前）</div>`
+      axisEl = root
+
+      /* 插到正文容器最前面：长轴在顶部，原日志正文保持原样在下方 */
+      container.insertBefore(root, container.firstChild)
+
+      /* 滚动渐显 */
+      if (!reduceMotion) {
+        const items = root.querySelectorAll('[data-arona-tl]')
+        io = new IntersectionObserver(
+          entries => {
+            for (const e of entries) {
+              if (!e.isIntersecting) continue
+              e.target.classList.add('is-in')
+              io.unobserve(e.target)
+            }
+          },
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.12 }
+        )
+        items.forEach(el => io.observe(el))
+      }
+      return true
+    }
+
+    /* WeakSet 记已处理的容器，避免 effect 重挂时重复注入 */
+    const processed = new WeakSet()
+    const scan = () => {
+      const c = findContainer()
+      if (!c || processed.has(c)) return
+      if (build(c)) processed.add(c)
+    }
+    scan()
+
+    /* 正文异步渲染，MutationObserver 兜底（一帧一次） */
+    const scheduleSync = () => {
+      if (syncRaf) return
+      syncRaf = requestAnimationFrame(() => {
+        syncRaf = 0
+        scan()
+      })
+    }
+    mo = new MutationObserver(scheduleSync)
+    mo.observe(document.body, { childList: true, subtree: true })
+
+    const onRoute = () => scheduleSync()
+    router.events?.on('routeChangeComplete', onRoute)
+
+    return () => {
+      io?.disconnect()
+      mo?.disconnect()
+      router.events?.off('routeChangeComplete', onRoute)
+      if (syncRaf) cancelAnimationFrame(syncRaf)
+      /* 路由切走时移除自己注入的轴，避免残留 */
+      if (axisEl?.parentNode) axisEl.parentNode.removeChild(axisEl)
+      axisEl = null
+    }
+  }, [router.asPath, router.events])
+
+  return null
+}
+
+export default TimelineAxis

@@ -34,6 +34,7 @@ import ScrollReveal from './components/ScrollReveal'
 import SearchInput from './components/SearchInput'
 import { SideBar } from './components/SideBar'
 import SpinePlayer from './components/SpinePlayer'
+import { TimelineAxis } from './components/TimelineAxis'
 import Splash from './components/Splash'
 import CONFIG from './config'
 import { Style } from './style'
@@ -64,6 +65,7 @@ const LayoutBase = props => {
   const SHOW_LINK_MICRO = siteConfig('ARONA_LINK_MICRO', true, CONFIG)
   const SHOW_COMMAND_PALETTE = siteConfig('ARONA_COMMAND_PALETTE', true, CONFIG)
   const SHOW_IMAGE_SHIMMER = siteConfig('ARONA_IMAGE_SHIMMER', true, CONFIG)
+  const SHOW_TIMELINE_AXIS = siteConfig('ARONA_TIMELINE_AXIS', true, CONFIG)
   const [paletteOpen, setPaletteOpen] = useState(false)
 
   /* ⌘K 的全局快捷键在 CommandPalette 内注册；它关闭时通过自定义事件
@@ -129,6 +131,8 @@ const LayoutBase = props => {
       {SHOW_LINK_MICRO && <LinkMicro />}
       {/* 图片骨架微光：只给承载容器加覆盖层，不碰 img 的 transform/opacity */}
       {SHOW_IMAGE_SHIMMER && <ImageShimmer />}
+      {/* 大事记长轴：仅日志页激活，扫描日期标题注入时间线（组件内部自判路由） */}
+      {SHOW_TIMELINE_AXIS && <TimelineAxis />}
       {/* Spine 看板娘 */}
       {SHOW_SPINE && <SpinePlayer />}
 

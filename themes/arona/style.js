@@ -23,7 +23,8 @@ const Style = () => {
     siteConfig('ARONA_COUNTER_BREATH', true, CONFIG) ? MOTION_CSS.detail : '',
     siteConfig('ARONA_LINK_MICRO', true, CONFIG) ? MOTION_CSS.linkMicro : '',
     siteConfig('ARONA_NAV_STAGGER', true, CONFIG) ? MOTION_CSS.navStagger : '',
-    siteConfig('ARONA_404_EGG', true, CONFIG) ? MOTION_CSS.egg404 : ''
+    siteConfig('ARONA_404_EGG', true, CONFIG) ? MOTION_CSS.egg404 : '',
+    siteConfig('ARONA_TIMELINE_AXIS', true, CONFIG) ? MOTION_CSS.timeline : ''
   ].join('\n')
 
   /* 交互组件（命令面板 / 图片骨架）的样式同样按开关注入 */
@@ -3372,6 +3373,221 @@ const MOTION_CSS = {
     @keyframes arona-404-char-in {
       from { opacity: 0; transform: translateY(8px); }
       to   { opacity: 1; transform: none; }
+    }
+  `,
+
+  /* 大事记长轴（2026-11-28，日志页顶部）
+     ------------------------------------------------------------------
+     纯展示模块，由 TimelineAxis.js 注入 DOM。所有颜色走 --arona-* 变量，
+     明/暗随 html.dark 自动切换（与主题其余部分同源）。
+     动画只用 transform / opacity，进视口由 JS 加 .is-in 触发；
+     脚本没跑时 .arona-tl-item 的默认态是可见的（靠 HTML 里预置 is-in 兜底），
+     不会出现「节点永远透明」。reduce-motion 由文件末尾全局 !important 压制。 */
+  timeline: `
+    .arona-tl {
+      --tl-blue: var(--color-blue, #128afa);
+      --tl-gold: var(--font-color-gold, #ffe401);
+      --tl-line: rgba(18, 138, 250, 0.28);
+      --tl-dot: var(--color-blue, #128afa);
+      --tl-card-bg: rgba(128, 150, 200, 0.08);
+      --tl-card-border: rgba(128, 150, 200, 0.22);
+      --tl-text: var(--arona-color-text, #111827);
+      --tl-muted: var(--arona-color-text-secondary, #6b7280);
+      position: relative;
+      margin: 4px 0 34px;
+      padding: 26px 20px 18px;
+      border-radius: 18px;
+      overflow: hidden;
+      background:
+        radial-gradient(680px 300px at 50% -10%, rgba(18, 138, 250, 0.16), transparent 60%),
+        var(--arona-color-card, #fff);
+      border: 1px solid var(--arona-color-border, #e5e7eb);
+      box-shadow: var(--info-box-shadow, 0 8px 32px rgba(0, 0, 0, 0.2));
+    }
+    html.dark .arona-tl, html[theme='dark'] .arona-tl {
+      --tl-card-bg: rgba(147, 197, 253, 0.08);
+      --tl-card-border: rgba(147, 197, 253, 0.2);
+      background:
+        radial-gradient(680px 300px at 50% -10%, rgba(147, 197, 253, 0.12), transparent 60%),
+        var(--arona-color-card-dark, #111827);
+      border-color: var(--arona-color-border-dark, #374151);
+    }
+    .arona-tl-head { text-align: center; margin-bottom: 18px; }
+    .arona-tl-title {
+      display: inline-block;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 4px;
+      line-height: 1.3;
+      background: linear-gradient(90deg, var(--tl-blue), #8ab4ff 48%, var(--tl-gold));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .arona-tl-sub {
+      margin-top: 5px;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      color: var(--tl-muted);
+    }
+    .arona-tl-nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 auto 22px;
+      position: relative;
+      z-index: 2;
+    }
+    .arona-tl-nav-item {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 13px;
+      border-radius: 999px;
+      text-decoration: none;
+      color: var(--tl-muted);
+      background: var(--tl-card-bg);
+      border: 1px solid var(--tl-card-border);
+      transition: color var(--arona-dur-fast) var(--arona-ease-inout),
+                  background-color var(--arona-dur-fast) var(--arona-ease-inout);
+    }
+    .arona-tl-nav-item::before {
+      content: '';
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--tl-blue);
+      vertical-align: 1px;
+    }
+    .arona-tl-nav-item:hover {
+      color: #fff;
+      background: var(--tl-blue);
+      border-color: var(--tl-blue);
+    }
+    /* 中轴：绝对定位在容器中央，上下留白避开标题栏与结尾 */
+    .arona-tl-track { position: relative; }
+    .arona-tl-track::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, transparent, var(--tl-line) 8%, var(--tl-line) 92%, transparent);
+    }
+    .arona-tl-group { position: relative; scroll-margin-top: 90px; }
+    .arona-tl-group-label {
+      position: relative;
+      z-index: 2;
+      width: max-content;
+      margin: 14px auto 18px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #fff;
+      background: var(--tl-blue);
+      box-shadow: 0 4px 14px rgba(18, 138, 250, 0.3);
+    }
+    .arona-tl-item {
+      position: relative;
+      width: 50%;
+      padding: 0 32px 22px 0;
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity var(--arona-dur-slow) var(--arona-ease-out),
+                  transform var(--arona-dur-slow) var(--arona-ease-out);
+    }
+    .arona-tl-item.is-in { opacity: 1; transform: none; }
+    .arona-tl-item:nth-child(even) { margin-left: 50%; padding: 0 0 22px 32px; }
+    /* 圆点：单数在右、双数在左，压在中轴上 */
+    .arona-tl-dot {
+      position: absolute;
+      top: 15px;
+      right: -7px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--tl-dot);
+      border: 3px solid var(--arona-color-card, #fff);
+      box-shadow: 0 0 0 3px rgba(18, 138, 250, 0.22), 0 0 14px var(--tl-blue);
+      z-index: 2;
+    }
+    html.dark .arona-tl-dot, html[theme='dark'] .arona-tl-dot {
+      border-color: var(--arona-color-card-dark, #111827);
+    }
+    .arona-tl-item:nth-child(even) .arona-tl-dot {
+      right: auto;
+      left: -7px;
+      background: var(--tl-gold);
+      box-shadow: 0 0 0 3px rgba(255, 228, 1, 0.2), 0 0 14px var(--tl-gold);
+    }
+    .arona-tl-card {
+      position: relative;
+      padding: 12px 15px;
+      border-radius: 13px;
+      background: var(--tl-card-bg);
+      border: 1px solid var(--tl-card-border);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+    }
+    .arona-tl-date {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--tl-blue);
+    }
+    .arona-tl-item:nth-child(even) .arona-tl-date { color: var(--tl-gold); }
+    .arona-tl-text {
+      display: block;
+      margin-top: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--tl-text);
+    }
+    .arona-tl-jump {
+      position: absolute;
+      right: 13px;
+      bottom: 11px;
+      font-size: 11px;
+      font-weight: 500;
+      text-decoration: none;
+      color: var(--tl-blue);
+      white-space: nowrap;
+      opacity: 0.75;
+      transition: opacity var(--arona-dur-fast) var(--arona-ease-inout);
+    }
+    .arona-tl-jump:hover { opacity: 1; }
+    .arona-tl-end {
+      margin-top: 8px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--tl-card-border);
+      text-align: center;
+      font-size: 12px;
+      letter-spacing: 1px;
+      color: var(--tl-muted);
+    }
+    /* 窄屏收成单侧轴，避免左右交替挤压 */
+    @media (max-width: 640px) {
+      .arona-tl { padding: 22px 14px 16px; }
+      .arona-tl-track::before { left: 8px; }
+      .arona-tl-item, .arona-tl-item:nth-child(even) {
+        width: 100%;
+        margin-left: 0;
+        padding: 0 0 18px 28px;
+      }
+      .arona-tl-dot, .arona-tl-item:nth-child(even) .arona-tl-dot {
+        left: 2px;
+        right: auto;
+        background: var(--tl-blue);
+      }
+      .arona-tl-group-label { margin-left: 28px; }
     }
   `
 }
