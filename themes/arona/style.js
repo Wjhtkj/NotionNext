@@ -3384,33 +3384,31 @@ const MOTION_CSS = {
      脚本没跑时 .arona-tl-item 的默认态是可见的（靠 HTML 里预置 is-in 兜底），
      不会出现「节点永远透明」。reduce-motion 由文件末尾全局 !important 压制。 */
   timeline: `
+    /* 大事记横向时间轴 —— 完全复用 arona 设计 token，明暗自动跟随主题。
+       主色走 --color-blue（浅蓝/深紫自动切），文字走 --font-color-grey，
+       不写死任何颜色，确保与博客其余部分同色系。 */
     .arona-tl {
-      --tl-blue: var(--color-blue, #128afa);
-      --tl-gold: var(--font-color-gold, #ffe401);
-      --tl-line: rgba(18, 138, 250, 0.3);
-      --tl-dot: var(--color-blue, #128afa);
-      --tl-card-bg: rgba(128, 150, 200, 0.08);
-      --tl-card-border: rgba(128, 150, 200, 0.22);
-      --tl-text: var(--arona-color-text, #111827);
-      --tl-muted: var(--arona-color-text-secondary, #6b7280);
+      --tl-accent: var(--color-blue);
+      --tl-gold: var(--font-color-gold);
+      --tl-shadow-rgb: var(--blue-shadow-color);
+      --tl-text: var(--font-color-grey);
+      --tl-muted: var(--font-color-grey);
+      --tl-surface: var(--infobox-background-final);
+      --tl-surface-init: var(--infobox-background-initial);
+      --tl-border: var(--infobox-border-color);
       position: relative;
       margin: 4px 0 22px;
-      border-radius: 14px;
+      border-radius: 16px;
       overflow: hidden;
+      color: var(--tl-text);
+      font-family: 'Resource Han Rounded CN', 'PingFang SC', 'Microsoft YaHei', sans-serif;
       background:
-        radial-gradient(520px 160px at 12% -20%, rgba(18, 138, 250, 0.14), transparent 65%),
-        var(--arona-color-card, #fff);
-      border: 1px solid var(--arona-color-border, #e5e7eb);
-      box-shadow: var(--info-box-shadow, 0 8px 32px rgba(0, 0, 0, 0.2));
-    }
-    html.dark .arona-tl, html[theme='dark'] .arona-tl {
-      --tl-card-bg: rgba(147, 197, 253, 0.08);
-      --tl-card-border: rgba(147, 197, 253, 0.2);
-      --tl-line: rgba(147, 197, 253, 0.3);
-      background:
-        radial-gradient(520px 160px at 12% -20%, rgba(147, 197, 253, 0.1), transparent 65%),
-        var(--arona-color-card-dark, #111827);
-      border-color: var(--arona-color-border-dark, #374151);
+        radial-gradient(520px 160px at 12% -20%, rgba(var(--tl-shadow-rgb), 0.14), transparent 65%),
+        var(--tl-surface);
+      border: 1px solid var(--tl-border);
+      box-shadow: var(--info-box-shadow);
+      -webkit-backdrop-filter: var(--blur-val);
+      backdrop-filter: var(--blur-val);
     }
     /* 折叠态：一行紧凑标题栏，点整条即可展开/收起 */
     .arona-tl-toggle {
@@ -3426,13 +3424,18 @@ const MOTION_CSS = {
       text-align: left;
       cursor: pointer;
     }
+    .arona-tl-toggle:focus-visible {
+      outline: 2px solid var(--tl-accent);
+      outline-offset: -2px;
+      border-radius: 16px;
+    }
     .arona-tl-title {
       font-size: 15px;
       font-weight: 800;
       letter-spacing: 3px;
       line-height: 1.3;
       white-space: nowrap;
-      background: linear-gradient(90deg, var(--tl-blue), #8ab4ff 48%, var(--tl-gold));
+      background: linear-gradient(90deg, var(--tl-accent), var(--tl-gold));
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
@@ -3441,12 +3444,13 @@ const MOTION_CSS = {
       font-size: 11px;
       letter-spacing: 0.3px;
       color: var(--tl-muted);
+      opacity: 0.82;
       white-space: nowrap;
     }
     .arona-tl-arrow {
       margin-left: auto;
       font-size: 12px;
-      color: var(--tl-muted);
+      color: var(--tl-accent);
       transition: transform var(--arona-dur-base) var(--arona-ease-inout);
     }
     .arona-tl.is-expanded .arona-tl-arrow { transform: rotate(180deg); }
@@ -3467,12 +3471,12 @@ const MOTION_CSS = {
       overflow-y: hidden;
       padding: 4px 16px 10px;
       scrollbar-width: thin;
-      scrollbar-color: var(--tl-line) transparent;
+      scrollbar-color: rgba(var(--tl-shadow-rgb), 0.3) transparent;
       scroll-snap-type: x proximity;
     }
     .arona-tl-track::-webkit-scrollbar { height: 6px; }
     .arona-tl-track::-webkit-scrollbar-thumb {
-      background: var(--tl-line);
+      background: rgba(var(--tl-shadow-rgb), 0.35);
       border-radius: 999px;
     }
     .arona-tl-group {
@@ -3485,7 +3489,7 @@ const MOTION_CSS = {
       font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.5px;
-      color: var(--tl-muted);
+      color: var(--tl-accent);
       white-space: nowrap;
     }
     .arona-tl-row { display: flex; }
@@ -3507,16 +3511,16 @@ const MOTION_CSS = {
       margin-right: 10px;
       padding: 11px 13px;
       border-radius: 12px;
-      background: var(--tl-card-bg);
-      border: 1px solid var(--tl-card-border);
-      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.08);
+      background: rgba(var(--tl-shadow-rgb), 0.08);
+      border: 1px solid rgba(var(--tl-shadow-rgb), 0.22);
+      box-shadow: 0 5px 16px rgba(var(--tl-shadow-rgb), 0.12);
     }
     .arona-tl-date {
       display: inline-block;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.6px;
-      color: var(--tl-blue);
+      color: var(--tl-accent);
     }
     .arona-tl-text {
       display: -webkit-box;
@@ -3536,7 +3540,7 @@ const MOTION_CSS = {
       font-size: 10.5px;
       font-weight: 500;
       text-decoration: none;
-      color: var(--tl-blue);
+      color: var(--tl-accent);
       opacity: 0.8;
       transition: opacity var(--arona-dur-fast) var(--arona-ease-inout);
     }
@@ -3546,7 +3550,7 @@ const MOTION_CSS = {
       position: relative;
       height: 22px;
       margin-top: 9px;
-      border-top: 2px solid var(--tl-line);
+      border-top: 2px solid rgba(var(--tl-shadow-rgb), 0.3);
     }
     .arona-tl-dot {
       position: absolute;
@@ -3555,13 +3559,10 @@ const MOTION_CSS = {
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: var(--tl-dot);
-      border: 2px solid var(--arona-color-card, #fff);
-      box-shadow: 0 0 0 3px rgba(18, 138, 250, 0.18), 0 0 10px var(--tl-blue);
+      background: var(--tl-accent);
+      border: 2px solid var(--tl-surface);
+      box-shadow: 0 0 0 3px rgba(var(--tl-shadow-rgb), 0.18), 0 0 10px rgba(var(--tl-shadow-rgb), 0.5);
       z-index: 1;
-    }
-    html.dark .arona-tl-dot, html[theme='dark'] .arona-tl-dot {
-      border-color: var(--arona-color-card-dark, #111827);
     }
     .arona-tl-end {
       padding: 4px 16px 10px;
@@ -3569,6 +3570,7 @@ const MOTION_CSS = {
       font-size: 10.5px;
       letter-spacing: 0.5px;
       color: var(--tl-muted);
+      opacity: 0.82;
     }
     @media (max-width: 640px) {
       .arona-tl-toggle { padding: 10px 12px; gap: 8px; }
@@ -3577,6 +3579,7 @@ const MOTION_CSS = {
     }
     @media (prefers-reduced-motion: reduce) {
       .arona-tl-node { transition: none; opacity: 1; transform: none; }
+      .arona-tl-arrow, .arona-tl-body { transition: none; }
     }
   `
 }
