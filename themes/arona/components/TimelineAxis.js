@@ -4,18 +4,19 @@ import { useRouter } from 'next/router'
 import { useEffect } from 'react'
 
 /**
- * 大事记长轴：日志页顶部的时间线模块
+ * 大事记长轴：日志页顶部的横向时间线模块（默认收起，点击展开）
  *
- * 数据源 = 现有日志页正文里的 `### YYYY-MM-DD｜标题`（Notion heading_3 → react-notion-x 渲染成 h3）。
- * 不改任何 Notion 写作习惯 —— 你照旧写日志，组件负责读出来、正序排列、画成轴。
+ * 数据源 = 现有日志页正文里的 `### YYYY-MM-DD｜标题`（Notion heading → react-notion-x 渲染成 h1~h4）。
+ * 不改任何 Notion 写作习惯 —— 你照旧写日志，组件负责读出来、正序排列、画成横向轴。
  *
  * 三条不变量：
  * · 只读 DOM、只加自己的 DOM，不动日志正文结构（除了给命中的标题补 id 供跳转）；
  * · 没跑 JS 时就是普通日志页，天然正确 —— 长轴是渐进增强，不是内容本身；
  * · 只在日志页激活（slug = log），其他页面连扫描都不做，零开销。
  *
- * 组件范式沿用 DetailBreath：IntersectionObserver 渐显 + WeakSet 防重 +
- * MutationObserver 兜底异步渲染 + routeChangeComplete 重扫 + 完整 cleanup。
+ * 组件范式沿用 DetailBreath：WeakSet 防重 + MutationObserver 兜底异步渲染 +
+ * routeChangeComplete 重扫 + 完整 cleanup。展开态节点依次淡入；不用 IntersectionObserver
+ * —— 横向滚动里「滚到才渐显」体验差，展开即全显示更可靠。
  */
 
 const LOG_SLUG = 'log'
@@ -57,8 +58,6 @@ export const TimelineAxis = () => {
     if (typeof window === 'undefined') return undefined
     if (!isLogPage(router.asPath)) return undefined
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
     const findContainer = () => {
       for (const sel of CONTENT_SELECTORS) {
         const el = document.querySelector(sel)
@@ -68,7 +67,6 @@ export const TimelineAxis = () => {
     }
 
     let axisEl = null
-    let io = null
     let mo = null
     let syncRaf = 0
 
@@ -107,7 +105,7 @@ export const TimelineAxis = () => {
         }
       })
 
-      /* 按月份分组 */
+      /* 按月份分组：轴上每个月份一段，节点从左到右横排 */
       const groups = []
       for (const h of headings) {
         const key = `${h.year}-${String(h.month).padStart(2, '0')}`
@@ -116,28 +114,26 @@ export const TimelineAxis = () => {
         else groups.push({ key, year: h.year, month: h.month, items: [h] })
       }
 
-      const nav = groups
-        .map(g => `<a class="arona-tl-nav-item" href="#arona-tl-m-${g.key}">${g.month} 月</a>`)
-        .join('')
-
       const body = groups
         .map(
           g => `
-        <section class="arona-tl-group" id="arona-tl-m-${g.key}">
-          <div class="arona-tl-group-label">${g.year} · ${g.month} 月</div>
-          ${g.items
-            .map(
-              (h, idx) => `
-          <div class="arona-tl-item${reduceMotion ? ' is-in' : ''}" data-arona-tl>
-            <span class="arona-tl-dot" aria-hidden="true"></span>
-            <div class="arona-tl-card">
-              <span class="arona-tl-date">${esc(h.date.slice(5))}</span>
-              <span class="arona-tl-text">${esc(h.title)}</span>
-              <a class="arona-tl-jump" href="#${esc(h.anchor)}" title="跳到日志原文">跳原文 ↗</a>
-            </div>
-          </div>`
-            )
-            .join('')}
+        <section class="arona-tl-group">
+          <div class="arona-tl-month">${g.year} · ${g.month} 月</div>
+          <div class="arona-tl-row">
+            ${g.items
+              .map(
+                h => `
+            <div class="arona-tl-node" data-arona-tl>
+              <div class="arona-tl-card">
+                <span class="arona-tl-date">${esc(h.date.slice(5))}</span>
+                <span class="arona-tl-text">${esc(h.title)}</span>
+                <a class="arona-tl-jump" href="#${esc(h.anchor)}" title="跳到日志原文">跳原文 ↗</a>
+              </div>
+              <div class="arona-tl-stem" aria-hidden="true"><span class="arona-tl-dot"></span></div>
+            </div>`
+              )
+              .join('')}
+          </div>
         </section>`
         )
         .join('')
@@ -146,33 +142,31 @@ export const TimelineAxis = () => {
       root.id = AXIS_ROOT_ID
       root.className = 'arona-tl'
       root.innerHTML = `
-        <div class="arona-tl-head">
-          <div class="arona-tl-title">大 事 记</div>
-          <div class="arona-tl-sub">${headings.length} 条记录 · 时间正序</div>
-        </div>
-        <nav class="arona-tl-nav" aria-label="月份导航">${nav}</nav>
-        <div class="arona-tl-track">${body}</div>
-        <div class="arona-tl-end">▼ 以下为完整日志（最新在前）</div>`
+        <button type="button" class="arona-tl-toggle" aria-expanded="false" aria-controls="arona-tl-body">
+          <span class="arona-tl-title">大 事 记</span>
+          <span class="arona-tl-sub">${headings.length} 条记录 · 时间正序</span>
+          <span class="arona-tl-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="arona-tl-body" id="arona-tl-body">
+          <div class="arona-tl-track">${body}</div>
+          <div class="arona-tl-end">横向滑动查看 · 点「跳原文」定位</div>
+        </div>`
       axisEl = root
+
+      /* 展开/收起：默认收起，点标题栏切换；展开时节点依次淡入 */
+      const toggle = root.querySelector('.arona-tl-toggle')
+      const nodes = root.querySelectorAll('[data-arona-tl]')
+      nodes.forEach((el, i) => { el.style.transitionDelay = `${i * 35}ms` })
+      const onToggle = () => {
+        const open = root.classList.toggle('is-expanded')
+        toggle.setAttribute('aria-expanded', String(open))
+        nodes.forEach(el => el.classList.toggle('is-in', open))
+      }
+      toggle.addEventListener('click', onToggle)
+      root._tlCleanup = () => toggle.removeEventListener('click', onToggle)
 
       /* 插到正文容器最前面：长轴在顶部，原日志正文保持原样在下方 */
       container.insertBefore(root, container.firstChild)
-
-      /* 滚动渐显 */
-      if (!reduceMotion) {
-        const items = root.querySelectorAll('[data-arona-tl]')
-        io = new IntersectionObserver(
-          entries => {
-            for (const e of entries) {
-              if (!e.isIntersecting) continue
-              e.target.classList.add('is-in')
-              io.unobserve(e.target)
-            }
-          },
-          { rootMargin: '0px 0px -8% 0px', threshold: 0.12 }
-        )
-        items.forEach(el => io.observe(el))
-      }
       return true
     }
 
@@ -200,7 +194,7 @@ export const TimelineAxis = () => {
     router.events?.on('routeChangeComplete', onRoute)
 
     return () => {
-      io?.disconnect()
+      axisEl?._tlCleanup?.()
       mo?.disconnect()
       router.events?.off('routeChangeComplete', onRoute)
       if (syncRaf) cancelAnimationFrame(syncRaf)
