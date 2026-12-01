@@ -7,7 +7,9 @@ import CONFIG from '../config'
 
 /**
  * 开屏加载动画（复刻 Endless647 Splash.astro）
- * 三角形矩阵 + 中央 LED 圆圈呼吸，随机 1.2~1.5s 后淡出。
+ * 三角形矩阵 + 中央 LED 圆圈呼吸。动画先立住当加载遮罩，等页面 ready
+ * （资源 + 字体加载完）再淡出，避免「动画播完页面还没好」的卡顿感。
+ * 最小展示 0.9~1.2s 保证动画播完一轮；最大 4.5s 兜底防止资源卡死。
  *
  * 播放场景（各自用 sessionStorage 去重）：
  *  1. 首次访问站点      —— arona-splash-shown（每会话一次，含 2.5s 慢网刹车）
@@ -65,6 +67,8 @@ const Splash = () => {
 
     let showTimer = null
     let fadeTimer = null
+    let fallbackTimer = null
+    let readyCheckTimer = null
     let playing = false
 
     const done = key => {
@@ -84,7 +88,16 @@ const Splash = () => {
 
     const preventScroll = e => e.preventDefault()
 
-    /* 播放一次开屏；正在播放时忽略重入（多个场景同时命中只播一次） */
+    /* 页面是否加载就绪：文档 complete 且字体已加载完（字体没 API 视为就绪）。
+       字体没加载完就淡出，正文会先显示回退字体再突然换字体，闪一下。 */
+    const isPageReady = () => {
+      if (document.readyState !== 'complete') return false
+      return !document.fonts || document.fonts.status === 'loaded'
+    }
+
+    /* 播放一次开屏；正在播放时忽略重入（多个场景同时命中只播一次）。
+       改成加载遮罩：先立住，最小展示后轮询 ready，页面好了才淡出；
+       4.5s 兜底强制淡出，避免某张图 / 字体卡死时把用户一直挡在外面。 */
     const play = () => {
       if (playing) return
       playing = true
@@ -99,7 +112,21 @@ const Splash = () => {
       window.addEventListener('wheel', preventScroll, { passive: false })
       window.addEventListener('touchmove', preventScroll, { passive: false })
 
+      let finished = false
+      let minPassed = false
+
+      const cleanup = () => {
+        clearTimeout(showTimer)
+        clearTimeout(fallbackTimer)
+        clearInterval(readyCheckTimer)
+        window.removeEventListener('wheel', preventScroll)
+        window.removeEventListener('touchmove', preventScroll)
+      }
+
       const fadeOut = () => {
+        if (finished) return
+        finished = true
+        cleanup()
         splash.style.opacity = '0'
         fadeTimer = setTimeout(() => {
           splash.classList.remove('arona-splash-on')
@@ -107,18 +134,23 @@ const Splash = () => {
           document.documentElement.classList.remove('arona-splash-loading')
           document.documentElement.style.overflow = ''
           document.body.style.overflow = ''
-          window.removeEventListener('wheel', preventScroll)
-          window.removeEventListener('touchmove', preventScroll)
           playing = false
         }, 500)
       }
 
-      const delay = Math.floor(Math.random() * 300) + 1200
+      const minShow = 900 + Math.floor(Math.random() * 300) // 0.9~1.2s
       showTimer = setTimeout(() => {
-        fadeOut()
-        window.removeEventListener('wheel', preventScroll)
-        window.removeEventListener('touchmove', preventScroll)
-      }, delay)
+        minPassed = true
+        if (isPageReady()) fadeOut() // 页面恰好已就绪，立即走
+      }, minShow)
+
+      // 最小展示过后轮询就绪信号，页面加载完才淡出
+      readyCheckTimer = setInterval(() => {
+        if (minPassed && isPageReady()) fadeOut()
+      }, 120)
+
+      // 兜底：最多挡 4.5s，防止资源卡死
+      fallbackTimer = setTimeout(fadeOut, 4500)
     }
 
     /* ---- 场景 1：首次访问（每会话一次 + 慢网刹车）---- */
@@ -174,7 +206,9 @@ const Splash = () => {
     return () => {
       router?.events?.off('routeChangeComplete', onRoute)
       clearTimeout(showTimer)
+      clearTimeout(fallbackTimer)
       clearTimeout(fadeTimer)
+      clearInterval(readyCheckTimer)
       window.removeEventListener('wheel', preventScroll)
       window.removeEventListener('touchmove', preventScroll)
       document.documentElement.classList.remove('arona-splash-loading')
