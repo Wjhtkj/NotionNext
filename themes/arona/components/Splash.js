@@ -7,14 +7,10 @@ import { useEffect, useRef } from 'react'
  * 三角形矩阵 + 中央 LED 圆圈呼吸，随机 1.2~1.5s 后淡出
  * 每次会话只播放一次（sessionStorage）。
  *
- * 只在「首屏没有 SSR 内容」时播放：模块顶层求值时 #theme-arona 已经在 DOM 里，
- * 说明 HTML 里就是完整页面，开屏盖上去只是把用户已经看到的内容藏起来
- * （慢网下 JS 要 5~7 秒才到，等于白盖 5 秒）。所以样式里 .arona-splash
- * 默认 display:none，由本组件在需要时挂 .arona-splash-on 打开。
+ * 样式里 .arona-splash 默认 display:none，由本组件在需要时挂 .arona-splash-on
+ * 打开——所以开屏层在 JS 执行前根本不可见，不会盖住 SSR 内容。
+ * 慢网保护交给下面的 performance.now() 刹车站（到得太晚就不播）。
  */
-const SSR_RENDERED =
-  typeof window !== 'undefined' && !!document.getElementById('theme-arona')
-
 const TRIANGLES = [
   'M606 -123L1061 666H151L606 -123Z',
   'M190.15 144L67.3 -68.94L313 -68.94L190.15 144Z',
@@ -42,9 +38,6 @@ const Splash = () => {
   useEffect(() => {
     const splash = ref.current
     if (!splash) return
-
-    /* 服务端已渲染：内容早就在屏幕上了，直接保持隐藏 */
-    if (SSR_RENDERED) return
 
     // 一次会话只播放一次
     try {
