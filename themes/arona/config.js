@@ -88,6 +88,10 @@ const CONFIG = {
   // ===== 功能开关 =====
   ARONA_READING_PROGRESS: true,
   ARONA_SPLASH: true,
+  // 开屏动画的额外触发场景（组件内部读取，均可单独关闭）
+  ARONA_SPLASH_ON_THEME: true, // URL 的 theme 参数变化时播放（切换博客主题）
+  ARONA_SPLASH_ON_POST: true, // 首次进入文章页时播放（每篇一次）
+  ARONA_SPLASH_ON_HOME: true, // 从内页返回首页时播放
   ARONA_FIREWORKS: true,
   ARONA_BACK_TO_TOP: true,
   ARONA_AUTO_COLLAPSE: false,

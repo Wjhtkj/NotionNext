@@ -1,15 +1,22 @@
 'use client'
 
+import { siteConfig } from '@/lib/config'
+import { useRouter } from 'next/router'
 import { useEffect, useRef } from 'react'
+import CONFIG from '../config'
 
 /**
  * 开屏加载动画（复刻 Endless647 Splash.astro）
- * 三角形矩阵 + 中央 LED 圆圈呼吸，随机 1.2~1.5s 后淡出
- * 每次会话只播放一次（sessionStorage）。
+ * 三角形矩阵 + 中央 LED 圆圈呼吸，随机 1.2~1.5s 后淡出。
  *
- * 样式里 .arona-splash 默认 display:none，由本组件在需要时挂 .arona-splash-on
- * 打开——所以开屏层在 JS 执行前根本不可见，不会盖住 SSR 内容。
- * 慢网保护交给下面的 performance.now() 刹车站（到得太晚就不播）。
+ * 播放场景（各自用 sessionStorage 去重）：
+ *  1. 首次访问站点      —— arona-splash-shown（每会话一次，含 2.5s 慢网刹车）
+ *  2. URL theme 参数变化 —— arona-splash-theme-<value>（切主题时）
+ *  3. 返回首页          —— arona-splash-home
+ *  4. 首次进入文章页    —— arona-splash-post-<path>（每篇一次）
+ *
+ * 样式里 .arona-splash 默认 display:none，只有挂上 .arona-splash-on 才显示，
+ * 所以开屏层在 JS 执行前不可见，不会盖住 SSR 内容；重播靠移除/重挂该 class 实现。
  */
 const TRIANGLES = [
   'M606 -123L1061 666H151L606 -123Z',
@@ -32,71 +39,149 @@ const TRIANGLES = [
   'M1550.51 792L1693.01 1039.01H1408L1550.51 792Z'
 ]
 
+/* 模块级：跨路由、跨组件挂载记住上一次的路径与 theme 参数。
+   不能放进组件内——路由切换时不同 Layout 可能让 Splash 重新挂载，
+   组件内的 state/ref 会被重置，就读不到「从哪来」。 */
+let lastPath = typeof window !== 'undefined' ? window.location.pathname : '/'
+let lastTheme =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('theme')
+    : null
+
+/* 这些前缀是列表/功能页，不算「文章页」 */
+const NON_POST_PATH = /^\/(category|tag|search|archive|about|page)(\/|$)/i
+
 const Splash = () => {
   const ref = useRef(null)
+  const router = useRouter()
 
   useEffect(() => {
     const splash = ref.current
-    if (!splash) return
+    if (!splash) return undefined
 
-    // 一次会话只播放一次
-    try {
-      if (sessionStorage.getItem('arona-splash-shown')) {
-        splash.style.display = 'none'
-        return
-      }
-      sessionStorage.setItem('arona-splash-shown', '1')
-    } catch (e) {
-      /* ignore */
-    }
+    const ON_THEME = siteConfig('ARONA_SPLASH_ON_THEME', true, CONFIG)
+    const ON_POST = siteConfig('ARONA_SPLASH_ON_POST', true, CONFIG)
+    const ON_HOME = siteConfig('ARONA_SPLASH_ON_HOME', true, CONFIG)
 
-    /* 到得太晚也别播了：页面已经在屏幕上放了一会儿，这时再弹一层开屏
-       只是把内容盖住 1.7 秒，反而更慢。 */
-    if (typeof performance !== 'undefined' && performance.now() > 2500) {
-      splash.style.display = 'none'
-      return
-    }
-
-    splash.classList.add('arona-splash-on')
-
+    let showTimer = null
     let fadeTimer = null
+    let playing = false
 
-    document.documentElement.classList.add('arona-splash-loading')
-    document.documentElement.style.overflow = 'hidden'
-    document.body.style.overflow = 'hidden'
+    const done = key => {
+      try {
+        sessionStorage.setItem(key, '1')
+      } catch (e) {
+        /* ignore */
+      }
+    }
+    const seen = key => {
+      try {
+        return !!sessionStorage.getItem(key)
+      } catch (e) {
+        return false
+      }
+    }
 
     const preventScroll = e => e.preventDefault()
-    window.addEventListener('wheel', preventScroll, { passive: false })
-    window.addEventListener('touchmove', preventScroll, { passive: false })
 
-    // 呼吸动画交给 CSS（见 style.js 的 .breath-group），这里不再跑 rAF 循环。
+    /* 播放一次开屏；正在播放时忽略重入（多个场景同时命中只播一次） */
+    const play = () => {
+      if (playing) return
+      playing = true
 
-    const fadeOut = () => {
-      // 过渡已在 CSS 里声明（.arona-splash 的 transition: opacity），
-      // 这里只改目标值即可，不必再内联写一遍 transition。
-      splash.style.opacity = '0'
-      fadeTimer = setTimeout(() => {
-        splash.style.display = 'none'
-        document.documentElement.classList.remove('arona-splash-loading')
-        document.documentElement.style.overflow = ''
-        document.body.style.overflow = ''
-      }, 500)
+      splash.style.display = ''
+      splash.style.opacity = ''
+      splash.classList.add('arona-splash-on')
+
+      document.documentElement.classList.add('arona-splash-loading')
+      document.documentElement.style.overflow = 'hidden'
+      document.body.style.overflow = 'hidden'
+      window.addEventListener('wheel', preventScroll, { passive: false })
+      window.addEventListener('touchmove', preventScroll, { passive: false })
+
+      const fadeOut = () => {
+        splash.style.opacity = '0'
+        fadeTimer = setTimeout(() => {
+          splash.classList.remove('arona-splash-on')
+          splash.style.display = 'none'
+          document.documentElement.classList.remove('arona-splash-loading')
+          document.documentElement.style.overflow = ''
+          document.body.style.overflow = ''
+          window.removeEventListener('wheel', preventScroll)
+          window.removeEventListener('touchmove', preventScroll)
+          playing = false
+        }, 500)
+      }
+
+      const delay = Math.floor(Math.random() * 300) + 1200
+      showTimer = setTimeout(() => {
+        fadeOut()
+        window.removeEventListener('wheel', preventScroll)
+        window.removeEventListener('touchmove', preventScroll)
+      }, delay)
     }
 
-    const delay = Math.floor(Math.random() * 300) + 1200
-    const showTimer = setTimeout(() => {
-      fadeOut()
-      window.removeEventListener('wheel', preventScroll)
-      window.removeEventListener('touchmove', preventScroll)
-    }, delay)
+    /* ---- 场景 1：首次访问（每会话一次 + 慢网刹车）---- */
+    if (!seen('arona-splash-shown')) {
+      done('arona-splash-shown')
+      if (typeof performance !== 'undefined' && performance.now() > 2500) {
+        splash.style.display = 'none'
+      } else {
+        play()
+      }
+    } else {
+      splash.style.display = 'none'
+    }
+
+    /* ---- 场景 2/3/4：路由变化 ---- */
+    const onRoute = url => {
+      const u = new URL(url, window.location.origin)
+      const path = u.pathname
+      const theme = u.searchParams.get('theme')
+      const from = lastPath
+      lastPath = path
+
+      // 场景 2：URL 的 theme 参数变化（切换博客主题）
+      if (ON_THEME && theme && theme !== lastTheme && !seen('arona-splash-theme-' + theme)) {
+        done('arona-splash-theme-' + theme)
+        lastTheme = theme
+        play()
+        return
+      }
+      lastTheme = theme
+
+      // 场景 3：返回首页（从非首页进入首页）
+      if (ON_HOME && path === '/' && from !== '/' && !seen('arona-splash-home')) {
+        done('arona-splash-home')
+        play()
+        return
+      }
+
+      // 场景 4：首次进入某篇文章页
+      if (
+        ON_POST &&
+        path !== '/' &&
+        !NON_POST_PATH.test(path) &&
+        !seen('arona-splash-post-' + path)
+      ) {
+        done('arona-splash-post-' + path)
+        play()
+      }
+    }
+
+    router?.events?.on('routeChangeComplete', onRoute)
 
     return () => {
+      router?.events?.off('routeChangeComplete', onRoute)
       clearTimeout(showTimer)
       clearTimeout(fadeTimer)
       window.removeEventListener('wheel', preventScroll)
       window.removeEventListener('touchmove', preventScroll)
+      document.documentElement.classList.remove('arona-splash-loading')
+      document.documentElement.style.overflow = ''
+      document.body.style.overflow = ''
     }
-  }, [])
+  }, [router])
 
   return (
     <div id='arona-splash-container' className='arona-splash' ref={ref}>
