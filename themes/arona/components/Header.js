@@ -185,6 +185,24 @@ export const Header = props => {
     return () => document.removeEventListener('click', onBackdrop)
   }, [drawerOpen])
 
+  /* 抽屉打开时锁定背景滚动：遮罩是 fixed，若页面还能滚，
+     抽屉（固定在视口顶部）会和身后滚动的内容错位，观感像「菜单浮在错位的页面上」。
+     同时锁 body 和 html（不同浏览器滚动容器不同），用 overflow:hidden；
+     关闭时还原为原值，避免覆盖页面自己设的 overflow。 */
+  useEffect(() => {
+    if (!drawerOpen) return undefined
+    const body = document.body
+    const html = document.documentElement
+    const prevBody = body.style.overflow
+    const prevHtml = html.style.overflow
+    body.style.overflow = 'hidden'
+    html.style.overflow = 'hidden'
+    return () => {
+      body.style.overflow = prevBody
+      html.style.overflow = prevHtml
+    }
+  }, [drawerOpen])
+
   /* Esc 关闭（桌面端不响应，桌面没有抽屉）。 */
   useEffect(() => {
     if (!drawerOpen) return
