@@ -509,8 +509,12 @@ const Style = () => {
     }
     .arona-header .menu li.has-sub > .sub-menu li a .sub-icon { font-size: 13px; }
 
-    /* 触屏设备没有 hover，子菜单改为常驻缩进显示，保证可点 */
-    @media (hover: none) {
+    /* 触屏设备没有 hover，桌面横向菜单的子菜单改为常驻缩进显示，保证可点。
+       仅限 >768px：移动端 ≤768px 走抽屉 + accordion，子菜单样式由下方
+       抽屉规则（.menu-drawer-open ... .sub-menu）完整接管；若这里也常驻
+       显示，抽屉关闭后 .menu-drawer-open 类被移除、依赖它的 display:none
+       收起规则随之失效，二级菜单会穿透隐藏的抽屉卡在页面上。 */
+    @media (hover: none) and (min-width: 769px) {
       .arona-header .menu li.has-sub > .sub-menu {
         position: static;
         transform: none;
@@ -865,9 +869,7 @@ const Style = () => {
        ================================================================== */
     @media (max-width: 768px) {
       .arona-header nav { height: 64px; }
-      /* 触控目标放大到 44×44（WCAG 2.5.5）：视觉上三条线仍是 80% 宽、
-         保持原来的纤细观感，只是可点区域变大，不会显得按钮变粗。 */
-      .arona-header .hamburger { width: 44px; height: 44px; min-width: 44px; }
+      .arona-header .hamburger { width: 32px; }
 
       /* 桌面端的 display:none 兜底在移动端要放开 */
       .arona-header .menu-backdrop { display: block; }
@@ -881,17 +883,14 @@ const Style = () => {
          nav 的底边，高度算成 0，遮罩完全不生效、点遮罩关不掉抽屉
          （线上实测 h=0）。改成显式的视口高度，与 nav 尺寸解耦。
 
-         宽度改为全屏贴边：nav 有 backdrop-filter，会成为 fixed 的包含块，
-         所以 left/right:0 只等于版心宽（实测视口 390 时 x=10,w=370，
-         两侧各留 10px，露出底图、不像标准抽屉）。用 50% + -50vw 相对
-         视口居中铺满，绕开这个包含块；不用 transform 是为了不冲突
-         抽屉自身的 translateY 滑入动画。 */
+         宽度继续用 left/right:0 —— 相对 nav（含 backdrop-filter 的
+         包含块）解析正好等于内容容器宽度，比 100vw 更贴合版心，
+         也不会溢出屏幕。 */
       .arona-header .menu-backdrop {
         position: fixed;
         top: 64px;
-        left: 50%;
-        width: 100vw;
-        margin-left: -50vw;
+        left: 0;
+        right: 0;
         /* 两条高度做渐进增强：vh 老浏览器必支持，dvh 在移动端地址栏
            收起时更准。 */
         height: calc(100vh - 64px);
@@ -908,17 +907,13 @@ const Style = () => {
       /* 抽屉本体。收起态用 visibility + opacity + pointer-events，
          不用 display:none（那样做不了过渡，且 pointer-events 已足够
          阻止收起态的误点）。
-         宽度全屏贴边（见上方遮罩注释）：50% + -50vw + 100vw，
-         max-height 是显式视口单位，不受 nav 包含块影响。 */
+         left/right:0 相对 nav（含 backdrop-filter 的包含块）解析，
+         正好等于版心宽度；max-height 已是显式视口单位，不受该包含块影响。 */
       .arona-header .menu {
         position: fixed;
         top: 64px;
-        /* 与遮罩同理：全屏贴边（left/right:0 相对 nav 包含块会留白 10px）。
-           用 50% + -50vw 绕开 backdrop-filter 包含块，不占用 transform。 */
-        left: 50%;
-        width: 100vw;
-        margin-left: -50vw;
-        box-sizing: border-box;
+        left: 0;
+        right: 0;
         z-index: 99;
         max-height: calc(100vh - 64px);
         max-height: calc(100dvh - 64px);
