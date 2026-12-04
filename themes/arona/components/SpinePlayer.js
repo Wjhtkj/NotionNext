@@ -11,13 +11,30 @@ import CONFIG from '../config'
  * 支持：待机动画、眨眼、眼睛跟随鼠标、点击说话、复制事件
  * 无语音播放：台词与骨架角色一致，按字数估算字幕停留时长。
  */
+/* 移动端检测（UA）。未设置过时用它决定看板娘默认显隐：
+   移动端默认隐藏（小屏 + 看板娘体积大，挡内容），桌面端默认显示。
+   用户手动设置过则完全尊重其选择。与 DropdownMenu / 抽屉开关共用同一语义。 */
+const isMobileUA = () =>
+  typeof navigator !== 'undefined' &&
+  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+
+const readSpineEnabled = () => {
+  try {
+    const stored = localStorage.getItem('spine-enabled')
+    return stored === null ? !isMobileUA() : stored !== 'false'
+  } catch (err) {
+    /* 隐私模式 / 存储被禁用：移动端仍默认隐藏，桌面默认显示 */
+    return !isMobileUA()
+  }
+}
+
 export default function SpinePlayer() {
   const containerRef = useRef(null)
   const [dialog, setDialog] = useState({ text: '', left: 0, top: 0, width: 240, show: false })
   /* 用户是否主动关掉了看板娘（存 localStorage）。
      需要它是 state 而不是每次读 localStorage：关闭只发生一次，
      但恢复入口要能跟着 hide/show 走；纯读 localStorage 无法触发重渲染。 */
-  const [disabled, setDisabled] = useState(false)
+  const [disabled, setDisabled] = useState(() => !readSpineEnabled())
 
   useEffect(() => {
     if (!siteConfig('ARONA_SPINE_ENABLE', false, CONFIG)) return
@@ -637,16 +654,9 @@ export default function SpinePlayer() {
          包一层箭头函数丢掉返回值，否则 Promise 被当成「handler 返回值」传出去。 */
       window.addEventListener('copy', onCopyWrap, true)
       window.addEventListener('spine-toggle', onSpineToggle)
-      /* localStorage 读取可能抛（隐私模式 / 存储被禁用），默认开启。
-         读取与写入都收敛到 readSpineEnabled / onSpineToggle 两处，
-         避免「读用 !== 'false'、写用 String(enabled)」这种不对称。 */
-      let enabled = true
-      try {
-        enabled = localStorage.getItem('spine-enabled') !== 'false'
-      } catch (err) {
-        /* ignore */
-      }
-      applySpineEnabled(enabled)
+      /* 读取收敛到 readSpineEnabled：未设置时移动端默认隐藏、桌面默认显示，
+         手动设置过则尊重用户。写入收敛到 onSpineToggle，两边语义对称。 */
+      applySpineEnabled(readSpineEnabled())
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onMount)
     else onMount()
