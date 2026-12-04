@@ -153,6 +153,26 @@ export const Header = props => {
   const [drawerOpen, setDrawerOpen] = useState(false)
   /* 抽屉里展开了哪个父项的下标（accordion，一次只开一个） */
   const [expandedSub, setExpandedSub] = useState(null)
+  /* 移动端抽屉里的看板娘开关：与桌面下拉面板共用 localStorage('spine-enabled')
+     和 'spine-toggle' 事件，保证两处状态始终一致。 */
+  const [spineOn, setSpineOn] = useState(true)
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('spine-enabled')
+      const mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+      setSpineOn(stored === null ? !mobile : stored !== 'false')
+    } catch (e) { /* ignore */ }
+    // 外部（桌面面板 / 兜底恢复按钮）改了状态时同步本开关
+    const onToggle = e => { if (e?.detail) setSpineOn(e.detail.enabled) }
+    window.addEventListener('spine-toggle', onToggle)
+    return () => window.removeEventListener('spine-toggle', onToggle)
+  }, [])
+  const toggleSpineInDrawer = () => {
+    const next = !spineOn
+    setSpineOn(next)
+    try { localStorage.setItem('spine-enabled', String(next)) } catch (e) { /* ignore */ }
+    window.dispatchEvent(new CustomEvent('spine-toggle', { detail: { enabled: next } }))
+  }
 
   const isMobile = () => window.matchMedia('(max-width: 768px)').matches
 
@@ -387,8 +407,13 @@ export const Header = props => {
           </SmartLink>
         </span>
 
-        {/* 移动端抽屉打开时的遮罩。放在菜单之前，z-index 低于菜单。 */}
-        {drawerOpen && <div className='menu-backdrop' aria-hidden='true' />}
+        {/* 移动端抽屉打开时的遮罩。放在菜单之前，z-index 低于菜单。
+            始终渲染、用 class 控制显隐：关闭时让它随抽屉一起淡出，
+            而不是瞬间从 DOM 移除导致「背景卡一下」。桌面端由 CSS display:none 兜底。 */}
+        <div
+          className={`menu-backdrop ${drawerOpen ? 'is-open' : ''}`}
+          aria-hidden='true'
+        />
 
         {/* 滚动类由上面的 useEffect 实测后直接加在 DOM 上（不走 React state），
             所以这里保持静态 className，不参与重渲染。 */}
@@ -456,6 +481,20 @@ export const Header = props => {
                 </li>
               )
             })}
+            {/* 移动端抽屉专属：看板娘显示开关。桌面端此行由 CSS 隐藏，
+                桌面用下拉面板里的开关；两处共用同一状态，不会互相打架。 */}
+            <li className='drawer-spine-row'>
+              <span className='label'>看板娘</span>
+              <label className='arona-switch'>
+                <input
+                  type='checkbox'
+                  checked={spineOn}
+                  onChange={toggleSpineInDrawer}
+                  aria-label='看板娘开关'
+                />
+                <span className='slider' aria-hidden='true' />
+              </label>
+            </li>
           </ul>
         </span>
 
