@@ -128,7 +128,11 @@ export const WelcomeBox = () => {
   return (
     <div className='arona-welcome-container'>
       <div className='arona-welcome-box' ref={boxRef} style={{ transform: 'rotateY(0deg) rotateX(0deg)' }}>
-        {description && <span className='arona-welcome-text'>{description}</span>}
+        {description && (
+          /* 首页唯一 h1：站点标语。列表卡片标题已改 h2，这里补上页面主标题，
+             让标题层级完整（h1 → h2）。样式走类选择器，视觉不变。 */
+          <h1 className='arona-welcome-text'>{description}</h1>
+        )}
         <div className='arona-info-box' ref={infoRef}>
           <img className='avatar' src={avatar} alt='avatar' loading='lazy' />
           <span className='name'>{title}</span>
