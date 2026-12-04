@@ -34,7 +34,14 @@ export default function SpinePlayer() {
   /* 用户是否主动关掉了看板娘（存 localStorage）。
      需要它是 state 而不是每次读 localStorage：关闭只发生一次，
      但恢复入口要能跟着 hide/show 走；纯读 localStorage 无法触发重渲染。 */
-  const [disabled, setDisabled] = useState(() => !readSpineEnabled())
+  /* 修复 hydration：初始值必须与服务端渲染完全一致（服务端无 navigator，
+     readSpineEnabled 会走 fallback 得到 true → !true = false）。若在这里直接
+     调用 readSpineEnabled()，手机客户端首次渲染得到 disabled=true，与服务端
+     的 false 不一致，触发 React #418/#423 水合失败（副标题被打字机 effect
+     重跑成英文残句即由此而来）。真实显隐状态在下方 useEffect 挂载后由
+     applySpineEnabled(readSpineEnabled()) 统一设置——挂载后的 state 更新
+     不参与 hydration，所以移动端默认隐藏功能照常生效。 */
+  const [disabled, setDisabled] = useState(false)
 
   useEffect(() => {
     if (!siteConfig('ARONA_SPINE_ENABLE', false, CONFIG)) return
