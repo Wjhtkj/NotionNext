@@ -14,6 +14,18 @@ import CONFIG from '../config'
  * 换主题是高频操作，不值得埋四层深。本面板因此不再碰主题，
  * 也不再需要 useGlobal。
  */
+/* 与 SpinePlayer 共用同一语义：未设置时移动端默认隐藏、桌面默认显示；
+   手动设置过则尊重用户。避免「看板娘隐藏了但开关显示开」的不一致。 */
+const readSpineEnabled = () => {
+  try {
+    const stored = localStorage.getItem('spine-enabled')
+    const mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+    return stored === null ? !mobile : stored !== 'false'
+  } catch (e) {
+    return true
+  }
+}
+
 export const DropdownMenu = ({ show }) => {
   const [cursorOn, setCursorOn] = useState(true)
   const [spineOn, setSpineOn] = useState(true)
@@ -21,7 +33,7 @@ export const DropdownMenu = ({ show }) => {
   useEffect(() => {
     try {
       setCursorOn(localStorage.getItem('cursor-effect-enabled') !== 'false')
-      setSpineOn(localStorage.getItem('spine-enabled') !== 'false')
+      setSpineOn(readSpineEnabled())
     } catch (e) {
       /* ignore */
     }
