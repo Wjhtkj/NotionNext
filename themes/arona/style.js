@@ -341,7 +341,9 @@ const Style = () => {
       align-items: center;
       height: 100%;
       flex-shrink: 0;
-      gap: 6px;
+      /* 原先 6px，三个按钮（搜索/主题/汉堡）挤在一起显得局促；
+         放宽到 10px 给每个动作区一点呼吸空间。 */
+      gap: 10px;
     }
     .arona-header .logo { display: flex; align-items: center; height: 100%; cursor: pointer; }
     .arona-header .logo a { display: flex; align-items: center; height: 100%; }
@@ -844,6 +846,20 @@ const Style = () => {
     .arona-switch input:checked + .slider { background-color: rgba(var(--blue-shadow-color), 0.6); }
     .arona-switch input:checked + .slider:before { transform: translateX(20px); }
 
+    /* 抽屉里的看板娘开关行：桌面端不显示（桌面用下拉面板里的开关），
+       移动端在抽屉 .menu ul 末尾显示，与导航项同款分隔线。 */
+    .arona-header .menu li.drawer-spine-row {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 12px;
+    }
+    .arona-header .menu li.drawer-spine-row .label {
+      font-size: 15px;
+      font-weight: bold;
+      color: var(--font-color-grey);
+    }
+
     /* 桌面端遮罩兜底：抽屉是移动端专属交互，桌面端不该有遮罩。
        JSX 里遮罩是 {drawerOpen && ...} 条件渲染，正常不会在桌面端出现；
        但视口跨断点（比如移动端展开抽屉后转屏/拉宽）存在 state 残留的
@@ -901,7 +917,20 @@ const Style = () => {
         background: rgba(0, 0, 0, 0.55);
         -webkit-backdrop-filter: blur(2px);
         backdrop-filter: blur(2px);
-        animation: arona-fade-in var(--arona-dur-base) var(--arona-ease-inout);
+        /* 与抽屉同步淡入淡出：遮罩始终在 DOM，靠 .is-open 切换。
+           原先是条件渲染 + fade-in 动画，关闭时瞬间移除、抽屉还在滑动，
+           背景「跳一下」显得卡顿。visibility 带过渡保证淡出可见。 */
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          opacity var(--arona-dur-base) var(--arona-ease-inout),
+          visibility var(--arona-dur-base);
+      }
+      .arona-header .menu-backdrop.is-open {
+        visibility: visible;
+        opacity: 1;
+        pointer-events: auto;
       }
 
       /* 抽屉本体。收起态用 visibility + opacity + pointer-events，
@@ -966,6 +995,11 @@ const Style = () => {
         border-bottom: 1px solid rgba(128, 128, 128, 0.14);
       }
       .arona-header .menu li:last-child { border-bottom: none; }
+      /* 抽屉末尾的看板娘开关：仅移动端显示 */
+      .arona-header .menu li.drawer-spine-row {
+        display: flex;
+        margin-top: 6px;
+      }
       .arona-header .menu li a {
         display: flex;
         align-items: center;
