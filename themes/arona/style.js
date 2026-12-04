@@ -1328,6 +1328,8 @@ const Style = () => {
         color var(--arona-dur-slow) var(--arona-ease-inout);
     }
     .arona-welcome-text {
+      /* 由 span 改为 h1 后需显式清掉 h1 默认 margin-top，避免顶部多出空隙 */
+      margin-top: 0;
       /* 字号与间距同时受宽度和高度约束。原来只按 vw：21:9 超宽下
          会放大到 115px、矮窗口仍硬撑 64px，再配 128px 的下边距，
          整组内容被顶出 75vh 横幅（1440x600 时大字甚至跑到视口外）。
