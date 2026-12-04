@@ -32,12 +32,15 @@ const BlogItem = ({ post }) => {
         <div className='header-content'>
           <div className='title'>
             {!showCover && <div className='title-dot' />}
-            <h1 className='name'>
+            {/* 列表卡片标题用 h2：一张首页有 10 篇文章，若每篇都用 h1
+                会产生 10 个 h1，破坏标题层级语义（页面唯一 h1 在详情页
+                Banner）。样式走 .title .name 类选择器，改标签不影响外观。 */}
+            <h2 className='name'>
               <SmartLink href={post.href || '#'}>
                 {siteConfig('POST_TITLE_ICON') && post.pageIcon && <NotionIcon icon={post.pageIcon} />}
                 {post.title}
               </SmartLink>
-            </h1>
+            </h2>
           </div>
 
           <div className='meta-info-bar'>
