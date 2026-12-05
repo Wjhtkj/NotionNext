@@ -970,11 +970,13 @@ const Style = () => {
         height: calc(100vh - 64px);
         height: calc(100dvh - 64px);
         z-index: 98;
-        /* 0.35 偏淡：banner 是大图，遮罩压不太住，抽屉区域和背景
-           分层不明显。加深到 0.55，既能压住底图又不至于让整页发闷。 */
-        background: rgba(0, 0, 0, 0.55);
-        -webkit-backdrop-filter: blur(2px);
-        backdrop-filter: blur(2px);
+        /* 这层只做「点空白关闭抽屉」的点击捕获，不再画黑色蒙版。
+           原先 rgba(0,0,0,.55)+blur(2px) 会让整页突然发暗，
+           和悬浮玻璃卡片的轻盈感冲突；抽屉本身已有不透明底和投影，
+           不需要靠压暗背景来分层。 */
+        background: transparent;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
         /* 与抽屉同步淡入淡出：遮罩始终在 DOM，靠 .is-open 切换。
            原先是条件渲染 + fade-in 动画，关闭时瞬间移除、抽屉还在滑动，
            背景「跳一下」显得卡顿。visibility 带过渡保证淡出可见。 */
