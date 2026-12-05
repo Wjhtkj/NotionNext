@@ -156,8 +156,8 @@ const Style = () => {
          ================================================================== */
       --glass-blur: 22px;
       --glass-saturate: 1.75;
-      --glass-tint: rgba(255, 255, 255, 0.34);
-      --glass-tint-strong: rgba(255, 255, 255, 0.56);
+      --glass-tint: rgba(255, 255, 255, 0.4);
+      --glass-tint-strong: rgba(255, 255, 255, 0.68);
       --glass-border: rgba(255, 255, 255, 0.62);
       --glass-highlight: rgba(255, 255, 255, 0.72);
       --glass-sheen: rgba(255, 255, 255, 0.55);
