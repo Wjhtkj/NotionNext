@@ -3944,9 +3944,10 @@ const UI_CSS = {
       position: fixed; inset: 0; z-index: 260;
       display: flex; align-items: flex-start; justify-content: center;
       padding: 14vh 16px 16px;
-      background: rgba(12, 22, 38, .3);
-      -webkit-backdrop-filter: blur(6px);
-      backdrop-filter: blur(6px);
+      background: rgba(12, 22, 38, .32);
+      /* 加深背景虚化，给玻璃面板一个真正可折射的底 */
+      -webkit-backdrop-filter: blur(10px) saturate(1.2);
+      backdrop-filter: blur(10px) saturate(1.2);
       animation: arona-cmd-fade var(--arona-dur-fast) var(--arona-ease-out);
     }
     @keyframes arona-cmd-fade {
@@ -3958,12 +3959,28 @@ const UI_CSS = {
       width: min(620px, calc(100vw - 32px));
       max-height: min(560px, 72vh);
       overflow: hidden;
-      border-radius: 18px;
-      border: 1px solid rgba(var(--blue-shadow-color), .3);
-      background: var(--foreground-color);
-      box-shadow: 0 18px 60px rgba(10, 20, 40, .28);
+      position: relative;
+      /* Liquid Glass 命令面板：这是全站最高频的弹层，玻璃化收益最大。
+         tint 半透明 + 背景折射 + 折射描边 + 顶部内高光，四件套齐活。 */
+      border-radius: 24px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-tint-strong);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        inset 0 -1px 0 rgba(255, 255, 255, .12),
+        0 20px 60px var(--glass-shadow);
       animation: arona-cmd-in var(--arona-dur-base) var(--arona-ease-out);
     }
+    /* 打开时一道镜面反光扫过——iOS 玻璃「 refractive sheen」的 Web 近似 */
+    .arona-command-panel::before {
+      content: ''; position: absolute; inset: 0;
+      border-radius: inherit; pointer-events: none; z-index: 0;
+      background: linear-gradient(115deg, transparent 28%, var(--glass-sheen) 46%, transparent 64%);
+      animation: arona-liquid-sweep .9s var(--arona-ease-out) .1s both;
+    }
+    .arona-command-panel > * { position: relative; z-index: 1; }
     @keyframes arona-cmd-in {
       from { opacity: 0; transform: translateY(-10px) scale(.985); }
       to   { opacity: 1; transform: none; }
@@ -4005,7 +4022,10 @@ const UI_CSS = {
       font-family: inherit; font-size: 14px; text-align: left;
       cursor: pointer;
       animation: arona-cmd-item var(--arona-dur-fast) var(--arona-ease-out) backwards;
-      transition: background-color var(--arona-dur-fast) var(--arona-ease-inout);
+      transition:
+        background-color var(--arona-dur-fast) var(--arona-ease-inout),
+        box-shadow var(--arona-dur-base) var(--arona-ease-out),
+        transform var(--arona-dur-base) var(--arona-ease-out);
     }
     @keyframes arona-cmd-item {
       from { opacity: 0; transform: translateY(5px); }
@@ -4013,7 +4033,16 @@ const UI_CSS = {
     }
     .arona-command-item.is-active,
     .arona-command-item:hover {
-      background: rgba(var(--blue-shadow-color), .13);
+      /* 每一条结果是独立可交互的玻璃胶囊：内阴影描边不占布局，
+         backdrop-filter 让选中态有真实折射，而不是一层纯色。 */
+      background: var(--glass-tint);
+      box-shadow:
+        inset 0 0 0 1px var(--glass-border),
+        inset 0 1px 0 var(--glass-highlight),
+        0 4px 14px var(--glass-shadow);
+      -webkit-backdrop-filter: blur(10px) saturate(1.4);
+      backdrop-filter: blur(10px) saturate(1.4);
+      transform: translateY(-1px);
     }
     .arona-command-item .cmd-icon {
       width: 18px; text-align: center; color: var(--color-blue); font-size: 13px;
@@ -4040,6 +4069,11 @@ const UI_CSS = {
       font-size: 11px; color: var(--font-color-grey); opacity: .72;
     }
     .arona-command-foot .cmd-count { margin-left: auto; }
+    @media (prefers-reduced-motion: reduce) {
+      .arona-command-panel::before { animation: none; }
+      .arona-command-item.is-active,
+      .arona-command-item:hover { transform: none; }
+    }
   `,
 
   /* 骨架覆盖层：不碰 img 自身属性，避免与阅读流 scale / 进场 opacity 冲突 */
