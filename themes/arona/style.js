@@ -846,7 +846,9 @@ const Style = () => {
     }
     .arona-switch .slider:before {
       position: absolute; content: ''; height: 18px; width: 18px; left: 3px; bottom: 3px;
-      background-color: white;
+      /* 滑块用主题色高光而非纯白，融入液态玻璃卡片 */
+      background-color: rgba(var(--blue-shadow-color), 0.15);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
       /* 滑块用 spring，按下去有点「咬合感」；原来是简写 transition: 0.3s，
          等于 all 0.3s，连 box-shadow 也在逐帧插值 */
       transition: transform var(--arona-dur-base) var(--arona-ease-spring);
@@ -865,7 +867,10 @@ const Style = () => {
     .arona-header .menu li.drawer-spine-row .label {
       letter-spacing: 0.02em;
     }
-    .arona-switch input:checked + .slider:before { transform: translateX(20px); }
+    .arona-switch input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: #fff;
+    }
 
     /* 抽屉里的看板娘开关行：桌面端不显示（桌面用下拉面板里的开关），
        移动端在抽屉 .menu ul 末尾显示，与导航项同款分隔线。 */
