@@ -442,7 +442,14 @@ export const Header = props => {
                 /about/.test(link.href || '') ? 'fas fa-circle-info' :
                 /\/log|\/journal|diary/.test(link.href || '') ? 'fas fa-book' :
                 'fas fa-chevron-right'
-              const itemIcon = link.icon || fallbackIcon
+              /* 修正配置里写错的 FontAwesome 类名：
+                 fa-links 不是有效图标（正确是 fa-link），Notion 菜单里若填了
+                 它会导致友链那行图标空白。这里做兜底校正，不动后台数据。 */
+              const normalizeIcon = ic => {
+                if (!ic) return fallbackIcon
+                return ic.replace(/\bfa-links\b/, 'fa-link')
+              }
+              const itemIcon = normalizeIcon(link.icon)
               return (
                 <li
                   key={index}
