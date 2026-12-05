@@ -1629,7 +1629,14 @@ const Style = () => {
       background-size: contain;
       background-position: right;
       background-repeat: no-repeat;
-      box-shadow: 0 0 8px rgba(var(--blue-shadow-color), 0.8);
+      /* 表面玻璃感：常驻一条顶部内高光 + 折射描边。
+         刻意保持实心底、不加 backdrop-filter —— 之前 A/B 实测整卡
+         半透明会透出 banner 大字、文字读不清，所以这里只做「表面」，
+         不做「体积」玻璃。 */
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        inset 0 0 0 1px var(--glass-border),
+        0 0 8px rgba(var(--blue-shadow-color), 0.8);
       /* hover 只动 transform 与 border-left-color，两者都不触发重排；
          阴影的加深交给下面 ::before 的 opacity 过渡 ——
          box-shadow 是纯绘制属性，逐帧插值会让整张卡（含背景装饰图）
@@ -1648,7 +1655,10 @@ const Style = () => {
       top: 0; right: 0; bottom: 0; left: -16px;
       border-radius: inherit;
       pointer-events: none;
-      box-shadow: 0 8px 26px rgba(var(--blue-shadow-color), 0.5);
+      /* 悬浮态叠一层玻璃折射描边，和卡片常驻内高光呼应 */
+      box-shadow:
+        inset 0 0 0 1px var(--glass-border),
+        0 8px 26px rgba(var(--blue-shadow-color), 0.5);
       opacity: 0;
       transition: opacity var(--arona-dur-slow) var(--arona-ease-out);
       z-index: 0;
@@ -2207,8 +2217,19 @@ const Style = () => {
       position: fixed;
       z-index: 301;
       pointer-events: none;
-      background-color: rgba(255, 255, 255, 0.92);
-      color: #000;
+      /* Liquid Glass 气泡：半透明 tint + 背景折射 + 折射描边 + 顶部内高光。
+         原来是不透明白底，和整套玻璃语言脱节；现在角色说话时气泡会
+         轻轻透出背后的画面，但仍保持足够不透明度让黑字清晰可读。 */
+      background-color: var(--glass-tint-strong);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 8px 28px var(--glass-shadow);
+      /* 深色模式下 --font-color-grey 是浅紫白，浅色下是深灰；
+         用变量而非写死 #000，气泡文字才能跟着主题走。 */
+      color: var(--font-color-grey);
       border-radius: 25px;
       padding: 12px 24px;
       line-height: 1.4;
@@ -2627,16 +2648,31 @@ const Style = () => {
     .arona-post-nav { display: flex; justify-content: space-between; gap: 16px; max-width: 1200px; margin: 32px auto 0; padding: 0 24px; box-sizing: border-box; }
     .arona-post-nav a {
       display: flex; flex-direction: column; flex: 1; max-width: 50%;
-      padding: 16px 20px; border-radius: 32px;
-      border: 2px solid var(--foreground-color);
-      background: var(--foreground-color);
-      box-shadow: 0 0 8px rgba(var(--blue-shadow-color), 0.8);
+      padding: 16px 20px; border-radius: 24px;
+      /* Liquid Glass：两张翻页卡各自是一枚玻璃面板，间距里透出背景，
+         视觉上像一个 GlassEffectContainer 里的两个独立玻璃体。 */
+      background-color: var(--glass-tint-strong);
+      background-image: linear-gradient(135deg, var(--glass-sheen), transparent 40%);
+      border: 1px solid var(--glass-border);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 8px 26px var(--glass-shadow);
       text-decoration: none;
       transition:
         transform var(--arona-dur-base) var(--arona-ease-out),
-        box-shadow var(--arona-dur-base) var(--arona-ease-out);
+        box-shadow var(--arona-dur-base) var(--arona-ease-out),
+        background-color var(--arona-dur-fast) var(--arona-ease-inout);
     }
-    .arona-post-nav a:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(var(--blue-shadow-color), 0.5); }
+    .arona-post-nav a:hover {
+      transform: translateY(-3px);
+      background-color: var(--glass-tint);
+      box-shadow:
+        inset 0 0 0 1px var(--glass-highlight),
+        inset 0 1px 0 var(--glass-highlight),
+        0 12px 32px var(--glass-shadow);
+    }
     .arona-post-nav a.next { align-items: flex-end; text-align: right; margin-left: auto; }
     .arona-post-nav .nav-label { font-size: 14px; color: var(--color-blue); font-weight: 500; margin-bottom: 4px; }
     .arona-post-nav .nav-title { font-size: 16px; color: var(--font-color-grey); font-weight: bold; }
@@ -2647,10 +2683,19 @@ const Style = () => {
     .arona-sidebar .arona-side-card {
       /* relative 是给 ::after 鼠标高光当定位上下文用的 */
       position: relative;
-      background-color: var(--foreground-color);
+      /* Liquid Glass：半透明底 + 折射描边 + 顶部内高光。
+         底下有固定的站点背景图，backdrop-filter 有真实折射对象；
+         鼠标跟随高光 ::after 与进场动画照常叠加在玻璃之上。
+         不用 --glass-tint-strong：侧栏字多，保持较高不透明度护住可读性。 */
+      background-color: var(--glass-tint);
+      background-image: linear-gradient(135deg, var(--glass-sheen), transparent 34%);
+      border: 1px solid var(--glass-border);
       border-radius: 24px;
-      border: 2px solid var(--foreground-color);
-      box-shadow: 0 0 8px rgba(var(--blue-shadow-color), 0.8);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 8px 26px var(--glass-shadow);
       margin-bottom: 20px;
       overflow: hidden;
       color: var(--font-color-grey);
@@ -2951,17 +2996,36 @@ const Style = () => {
     .arona-tag-cloud { display: flex; flex-wrap: wrap; gap: 10px; }
     .arona-cloud-item {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 8px 16px; border-radius: 12px;
+      padding: 8px 16px; border-radius: 999px;
       color: var(--font-color-grey); text-decoration: none;
-      background: var(--foreground-color);
-      border: 2px solid var(--foreground-color);
-      box-shadow: 0 0 8px rgba(var(--blue-shadow-color), 0.5);
+      /* Liquid Glass 胶囊：半透明 tint + 折射描边 + 顶部高光。
+         扫光走 background-position 而不是伪元素 translateX ——
+         内层 .arona-cloud-inner 的无限漂浮动画不能被溢出的伪元素干扰。 */
+      background-color: var(--glass-tint-strong);
+      background-image: linear-gradient(105deg, transparent 30%, var(--glass-sheen) 50%, transparent 70%);
+      background-size: 220% 100%;
+      background-position: 130% 0;
+      border: 1px solid var(--glass-border);
+      -webkit-backdrop-filter: blur(10px) saturate(1.4);
+      backdrop-filter: blur(10px) saturate(1.4);
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 4px 14px var(--glass-shadow);
       transition:
         transform var(--arona-dur-base) var(--arona-ease-out),
         color var(--arona-dur-fast) var(--arona-ease-inout),
-        background-color var(--arona-dur-fast) var(--arona-ease-inout);
+        background-position 0.6s var(--arona-ease-out),
+        box-shadow var(--arona-dur-base) var(--arona-ease-out);
     }
-    .arona-cloud-item:hover { color: var(--color-blue); transform: translateY(-2px); }
+    .arona-cloud-item:hover {
+      color: var(--color-blue);
+      background-position: -30% 0;
+      transform: translateY(-2px);
+      box-shadow:
+        inset 0 0 0 1px var(--glass-highlight),
+        inset 0 1px 0 var(--glass-highlight),
+        0 8px 22px var(--glass-shadow);
+    }
     .arona-404 { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; min-height: 50vh; text-align: center; }
     .arona-404-img { width: min(420px, 70vw); height: auto; border-radius: 24px; }
     .arona-404-text { color: var(--font-color-grey); }
@@ -2972,6 +3036,38 @@ const Style = () => {
        ================================================================== */
     #theme-arona .notion-page-content { color: var(--font-color-grey); }
     #theme-arona .notion-callout { border-radius: 16px; }
+
+    /* Notion Bookmark（友链页 / 文章里的外链卡）玻璃化。
+       原样式是 2px 实色边 + 3px 圆角、无底色无阴影，和arona玻璃语言脱节。
+       用 #theme-arona 限定作用域，不影响其他主题；深浅色走 --glass-* token。 */
+    #theme-arona .notion-bookmark {
+      display: flex;
+      background-color: var(--glass-tint);
+      background-image: linear-gradient(120deg, var(--glass-sheen), transparent 38%);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      -webkit-backdrop-filter: blur(10px) saturate(1.4);
+      backdrop-filter: blur(10px) saturate(1.4);
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 6px 20px var(--glass-shadow);
+      overflow: hidden;
+      transition:
+        transform var(--arona-dur-base) var(--arona-ease-out),
+        box-shadow var(--arona-dur-base) var(--arona-ease-out),
+        background-color var(--arona-dur-fast) var(--arona-ease-inout);
+    }
+    #theme-arona .notion-bookmark:hover {
+      transform: translateY(-2px);
+      background-color: var(--glass-tint-strong);
+      box-shadow:
+        inset 0 0 0 1px var(--glass-highlight),
+        inset 0 1px 0 var(--glass-highlight),
+        0 12px 30px var(--glass-shadow);
+    }
+    #theme-arona .notion-bookmark > div { padding: 12px 16px 14px; }
+    #theme-arona .notion-bookmark-title { color: var(--font-color-grey); font-weight: 600; }
+    #theme-arona .notion-bookmark-link-text { color: var(--color-blue); opacity: 0.85; }
 
     /* ==================================================================
        全站响应式补丁
