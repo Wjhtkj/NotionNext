@@ -431,6 +431,18 @@ export const Header = props => {
                 setDrawerOpen(false)
                 setExpandedSub(null)
               }
+              /* 图标：优先用 Notion 配置的 icon；没有就按 href 推断一个默认图标，
+                 保证抽屉里每一项都有图标、视觉整齐（原来只有带子菜单的项才显示图标）。 */
+              const fallbackIcon =
+                link.href === '/' ? 'fas fa-house' :
+                /\/archive/.test(link.href || '') ? 'fas fa-archive' :
+                /\/category/.test(link.href || '') ? 'fas fa-layer-group' :
+                /\/tag/.test(link.href || '') ? 'fas fa-tags' :
+                /links|friend/.test(link.href || '') ? 'fas fa-link' :
+                /about/.test(link.href || '') ? 'fas fa-circle-info' :
+                /\/log|\/journal|diary/.test(link.href || '') ? 'fas fa-book' :
+                'fas fa-chevron-right'
+              const itemIcon = link.icon || fallbackIcon
               return (
                 <li
                   key={index}
@@ -442,7 +454,7 @@ export const Header = props => {
                     href={parentHref}
                     onClick={closeDrawer}
                     className={isActive(link.href) ? 'active' : ''}>
-                    {subs.length > 0 && <i className={`${link.icon || 'fas fa-angle-right'} sub-arrow`} aria-hidden='true' />}
+                    <i className={`${itemIcon} nav-item-icon`} aria-hidden='true' />
                     {link.name}
                   </SmartLink>
                   {/* 子菜单展开用独立按钮，父项文字永远是链接、点了就跳。
