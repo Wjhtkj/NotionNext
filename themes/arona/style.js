@@ -537,29 +537,39 @@ const Style = () => {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-width: 32px;
-      height: 32px;
+      /* 触控目标 44×44px（WCAG 2.5.5），视觉三条杠仍是精致的细线 */
+      min-width: 44px;
+      width: 44px;
+      height: 44px;
       cursor: pointer;
       background: transparent;
       border: none;
       outline: none;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
     .arona-header .hamburger .line {
       display: block;
-      width: 80%;
-      height: 4px;
-      border-radius: 4px;
+      width: 22px;
+      height: 2.5px;
+      border-radius: 3px;
       background-color: var(--font-color-grey);
-      margin-bottom: 4px;
-      /* 只做位移/旋转/淡出，全是合成属性 */
+      margin-bottom: 5px;
+      transform-origin: center;
+      /* 只做位移/旋转/缩放/淡出，全是合成属性。
+         指数缓动让三条杠变 X 的过程干净利落、不拖泥带水。 */
       transition:
-        transform var(--arona-dur-base) var(--arona-ease-inout),
-        opacity var(--arona-dur-fast) var(--arona-ease-inout);
+        transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 160ms ease-out;
     }
-    .arona-header .hamburger.active .line:nth-child(1) { transform: translateY(8px) rotate(45deg); }
-    .arona-header .hamburger.active .line:nth-child(2) { opacity: 0; }
-    .arona-header .hamburger.active .line:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+    .arona-header .hamburger .line:last-child { margin-bottom: 0; }
+    .arona-header .hamburger.active .line:nth-child(1) { transform: translateY(7.5px) rotate(45deg); }
+    .arona-header .hamburger.active .line:nth-child(2) { opacity: 0; transform: scaleX(0.2); }
+    .arona-header .hamburger.active .line:nth-child(3) { transform: translateY(-7.5px) rotate(-45deg); }
+    /* 手指按下时轻微收缩，给出即时反馈（80ms 内感知为「瞬间」） */
+    .arona-header .hamburger:active .line { transform: scaleX(0.7); }
+    .arona-header .hamburger.active:active .line:nth-child(1) { transform: translateY(7.5px) rotate(45deg) scale(0.9); }
+    .arona-header .hamburger.active:active .line:nth-child(3) { transform: translateY(-7.5px) rotate(-45deg) scale(0.9); }
 
     /* ==================================================================
        专门的深浅色切换按钮（components/ThemeToggle.js）
@@ -843,7 +853,18 @@ const Style = () => {
       border-radius: 50%;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     }
-    .arona-switch input:checked + .slider { background-color: rgba(var(--blue-shadow-color), 0.6); }
+    .arona-switch input:checked + .slider {
+      background-color: rgba(var(--blue-shadow-color), 0.85);
+      box-shadow: 0 0 12px rgba(var(--blue-shadow-color), 0.4);
+    }
+    .arona-header .menu li.drawer-spine-row {
+      border-radius: 12px;
+      background: rgba(var(--blue-shadow-color), 0.08);
+      margin-top: 8px;
+    }
+    .arona-header .menu li.drawer-spine-row .label {
+      letter-spacing: 0.02em;
+    }
     .arona-switch input:checked + .slider:before { transform: translateX(20px); }
 
     /* 抽屉里的看板娘开关行：桌面端不显示（桌面用下拉面板里的开关），
@@ -885,7 +906,7 @@ const Style = () => {
        ================================================================== */
     @media (max-width: 768px) {
       .arona-header nav { height: 64px; }
-      .arona-header .hamburger { width: 32px; }
+      .arona-header .hamburger { width: 44px; }
 
       /* 桌面端的 display:none 兜底在移动端要放开 */
       .arona-header .menu-backdrop { display: block; }
@@ -940,45 +961,66 @@ const Style = () => {
          正好等于版心宽度；max-height 已是显式视口单位，不受该包含块影响。 */
       .arona-header .menu {
         position: fixed;
-        top: 64px;
-        left: 0;
-        right: 0;
+        /* 悬浮液态玻璃卡片：四周留白，背后能看到模糊的 banner 边缘，
+           卡片内部用不透明底保证菜单文字不被大字干扰（A/B 实测半透明
+           会让 banner 大字透出、文字读不清）。 */
+        top: 70px;
+        left: 10px;
+        right: 10px;
         z-index: 99;
-        max-height: calc(100vh - 64px);
-        max-height: calc(100dvh - 64px);
+        max-height: calc(100vh - 82px);
+        max-height: calc(100dvh - 82px);
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
         margin: 0;
-        padding: 8px clamp(12px, 4vw, 20px) 20px;
-        /* --triangle-background 是三层半透明渐变、没有不透明底色。
-           桌面端菜单是横向窄条、后面紧贴 nav 自己的底色，看不出来；
-           但抽屉是覆盖在 banner 上的大面板，半透明底会让 banner 的大字
-           透过来和菜单文字叠在一起（线上截图实测「首页/友链/Github」
-           几乎读不出来）。所以这里补一层不透明底色再叠渐变。 */
+        padding: 12px clamp(12px, 4vw, 18px) 16px;
+        /* 玻璃材质：不透明底 + 斜向折射光带 + 顶部高光 + 主题纹理。
+           backdrop-filter 增强边缘通透感，主体靠材质本身表达玻璃感。 */
         background-color: var(--general-background-color);
-        background-image: var(--triangle-background);
-        /* 不再叠 backdrop-filter —— 上面已经有不透明底色，
-           模糊背后已经看不见的东西，纯属多余的合成开销。
-           而且它会让本元素成为子元素的 fixed 包含块（见上面注释）。 */
-        border-bottom: 2px solid var(--foreground-color);
-        box-shadow: 0 8px 24px rgba(var(--blue-shadow-color), 0.5);
+        background-image:
+          linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 28%, transparent 72%, rgba(var(--blue-shadow-color),0.18) 100%),
+          radial-gradient(110% 60% at 0% 0%, rgba(var(--blue-shadow-color), 0.24), transparent 58%),
+          var(--triangle-background);
+        background-blend-mode: normal, screen, normal;
+        -webkit-backdrop-filter: blur(24px) saturate(1.7);
+        backdrop-filter: blur(24px) saturate(1.7);
+        border: 1px solid rgba(var(--blue-shadow-color), 0.4);
+        border-radius: 18px;
+        box-shadow:
+          0 20px 50px rgba(0,0,0,0.5),
+          0 0 0 1px rgba(255,255,255,0.06) inset,
+          0 1px 0 rgba(255,255,255,0.22) inset;
         visibility: hidden;
         opacity: 0;
-        transform: translateY(-12px);
-        /* 抽屉只做位移+淡入。visibility 必须带过渡，否则收起时面板会
-           立刻消失、看不到滑回去的过程（visibility 是离散属性，
-           在过渡结束时才翻转，正是我们想要的）。 */
+        /* 从上方 16px + 轻微缩小处滑入，配合指数缓动，展开更有「浮起」质感 */
+        transform: translateY(-16px) scale(0.98);
+        transform-origin: top center;
         transition:
-          opacity var(--arona-dur-base) var(--arona-ease-inout),
-          transform var(--arona-dur-base) var(--arona-ease-out),
+          opacity var(--arona-dur-base) var(--arona-ease-out),
+          transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
           visibility var(--arona-dur-base);
         pointer-events: none;
       }
       .arona-header.menu-drawer-open .menu {
         visibility: visible;
         opacity: 1;
-        transform: translateY(0);
+        transform: translateY(0) scale(1);
         pointer-events: auto;
+      }
+      /* 菜单项错峰入场：从左侧 14px 淡入，间隔 50ms，像水波依次展开。
+         总时长控制在 6 项 × 50ms = 300ms 内，不拖沓。 */
+      .arona-header.menu-drawer-open .menu > ul > li {
+        animation: arona-nav-in 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(1) { animation-delay: 40ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(2) { animation-delay: 90ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(3) { animation-delay: 140ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(4) { animation-delay: 190ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(5) { animation-delay: 240ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(6) { animation-delay: 290ms; }
+      @keyframes arona-nav-in {
+        from { opacity: 0; transform: translateX(-14px); }
+        to { opacity: 1; transform: translateX(0); }
       }
       /* 竖排：不再横向滑动 */
       .arona-header .menu ul,
@@ -999,6 +1041,31 @@ const Style = () => {
       .arona-header .menu li.drawer-spine-row {
         display: flex;
         margin-top: 6px;
+      }
+      .arona-header .menu > ul > li > a {
+        border-radius: 12px;
+        /* 按压即时反馈：轻微缩小 + 主题色底，80ms 内感知为瞬间 */
+        transition: background 180ms ease-out, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .arona-header .menu > ul > li > a:active {
+        transform: scale(0.97);
+        background: rgba(var(--blue-shadow-color), 0.22);
+      }
+      /* 统一图标：每一项都有图标，宽度固定保证文字对齐 */
+      .arona-header .menu li a .nav-item-icon {
+        width: 20px;
+        min-width: 20px;
+        text-align: center;
+        font-size: 15px;
+        opacity: 0.85;
+      }
+      /* 二级子菜单图标：比父级稍小、稍淡，建立层级 */
+      .arona-header .menu li.has-sub > .sub-menu li a .sub-icon {
+        width: 18px;
+        min-width: 18px;
+        text-align: center;
+        font-size: 13px;
+        opacity: 0.7;
       }
       .arona-header .menu li a {
         display: flex;
@@ -1066,7 +1133,14 @@ const Style = () => {
         border-width: 0;
         background: transparent;
       }
-      .arona-header.menu-drawer-open .menu li.sub-expanded > .sub-menu { display: block; }
+      .arona-header.menu-drawer-open .menu li.sub-expanded > .sub-menu {
+        display: block;
+        animation: arona-sub-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      @keyframes arona-sub-in {
+        from { opacity: 0; transform: translateY(-6px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
       /* 桌面端 :hover / :focus-within 那条会给子菜单 translateX(-50%) translateY(0)。
          移动端抽屉里父项是被「点」展开的，鼠标不一定在它身上；
          但触屏/鼠标操作随时可能触发 :hover，把已展开的子菜单横向甩出去。
