@@ -175,6 +175,10 @@ const Style = () => {
                      inset 0 -1px 0 -1px rgba(255, 206, 128, 0.35);
       /* 虹彩薄膜：极淡的多色斜向渐变，叠在 tint 上做出棱镜反光 */
       --glass-iridescent: linear-gradient(115deg, rgba(120, 210, 255, 0.10) 0%, rgba(180, 150, 255, 0.07) 32%, rgba(255, 170, 210, 0.06) 60%, rgba(255, 220, 150, 0.05) 100%);
+      /* 抽屉专用底：菜单浮在 banner 大字之上，通用 tint-strong(0.46)
+         会让"记录折腾与分享"透出盖住菜单文字。抽屉单独用更实的底，
+         仍保留 backdrop-filter/虹彩/棱镜边，属分层玻璃的内容保护区。 */
+      --glass-drawer-bg: rgba(250, 252, 255, 0.9);
     }
 
     /* ==================================================================
@@ -245,6 +249,7 @@ const Style = () => {
                      inset -2px 0 0 -1px rgba(255, 150, 226, 0.46),
                      inset 0 -1px 0 -1px rgba(222, 196, 255, 0.4);
       --glass-iridescent: linear-gradient(115deg, rgba(120, 220, 255, 0.09) 0%, rgba(186, 150, 255, 0.08) 32%, rgba(255, 160, 220, 0.07) 60%, rgba(230, 205, 255, 0.06) 100%);
+      --glass-drawer-bg: rgba(30, 26, 44, 0.92);
     }
 
     /* ==================================================================
@@ -1036,9 +1041,9 @@ const Style = () => {
         -webkit-overflow-scrolling: touch;
         margin: 0;
         padding: 12px clamp(12px, 4vw, 18px) 16px;
-        /* 玻璃材质：半透明 tint + 虹彩薄膜 + 全局 blur/saturate + 棱镜边，
-           和命令面板 / 欢迎卡 / 侧栏卡同一套语言。 */
-        background-color: var(--glass-tint-strong);
+        /* 玻璃材质：专用实底挡 banner 大字 + 虹彩薄膜 + 全局 blur/saturate
+           + 棱镜边，和命令面板 / 欢迎卡 / 侧栏卡同一套材质语言。 */
+        background-color: var(--glass-drawer-bg);
         background-image:
           var(--glass-iridescent),
           radial-gradient(110% 60% at 0% 0%, rgba(var(--blue-shadow-color), 0.18), transparent 58%),
