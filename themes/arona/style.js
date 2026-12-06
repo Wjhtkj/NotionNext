@@ -154,16 +154,19 @@ const Style = () => {
          shadow           = 浮起层次，避免和背景糊成一片
          深色模式在下方覆盖同一组变量，组件样式不用写两套。
          ================================================================== */
-      --glass-blur: 22px;
-      --glass-saturate: 1.75;
-      --glass-tint: rgba(255, 255, 255, 0.4);
-      --glass-tint-strong: rgba(255, 255, 255, 0.68);
-      --glass-border: rgba(255, 255, 255, 0.62);
-      --glass-highlight: rgba(255, 255, 255, 0.72);
-      --glass-sheen: rgba(255, 255, 255, 0.55);
-      --glass-shadow: rgba(40, 135, 200, 0.22);
-      --glass-accent: rgba(66, 92, 139, 0.62);
-      --glass-accent-hover: rgba(51, 73, 93, 0.78);
+      /* 极致档（用户选 +++）：折射/高光/描边全面加力。
+         tint 刻意不降——浅色降 tint 会让正文小字对比度失守；
+         玻璃感靠 blur + saturate + 亮边拉开，而不是靠"更透"。 */
+      --glass-blur: 36px;
+      --glass-saturate: 2.5;
+      --glass-tint: rgba(255, 255, 255, 0.42);
+      --glass-tint-strong: rgba(255, 255, 255, 0.7);
+      --glass-border: rgba(255, 255, 255, 0.9);
+      --glass-highlight: rgba(255, 255, 255, 0.98);
+      --glass-sheen: rgba(255, 255, 255, 0.85);
+      --glass-shadow: rgba(40, 135, 200, 0.34);
+      --glass-accent: rgba(66, 92, 139, 0.68);
+      --glass-accent-hover: rgba(51, 73, 93, 0.85);
     }
 
     /* ==================================================================
@@ -218,17 +221,17 @@ const Style = () => {
       --search-item-bg: #1f1f2c;
       --search-item-shadow: rgba(0, 0, 0, 0.5);
 
-      /* Liquid Glass —— 深色下换成冷紫折射，白高光会糊脸 */
-      --glass-blur: 20px;
-      --glass-saturate: 1.6;
-      --glass-tint: rgba(38, 32, 54, 0.5);
-      --glass-tint-strong: rgba(48, 40, 66, 0.72);
-      --glass-border: rgba(190, 160, 240, 0.32);
-      --glass-highlight: rgba(200, 175, 245, 0.42);
-      --glass-sheen: rgba(190, 160, 240, 0.38);
-      --glass-shadow: rgba(0, 0, 0, 0.45);
-      --glass-accent: rgba(92, 92, 118, 0.62);
-      --glass-accent-hover: rgba(121, 121, 149, 0.78);
+      /* Liquid Glass 极致档 —— 深色强化冷紫折射，白高光会糊脸所以仍用紫高光 */
+      --glass-blur: 34px;
+      --glass-saturate: 2.4;
+      --glass-tint: rgba(38, 32, 54, 0.54);
+      --glass-tint-strong: rgba(48, 40, 66, 0.76);
+      --glass-border: rgba(190, 160, 240, 0.55);
+      --glass-highlight: rgba(210, 185, 250, 0.72);
+      --glass-sheen: rgba(190, 160, 240, 0.6);
+      --glass-shadow: rgba(0, 0, 0, 0.55);
+      --glass-accent: rgba(92, 92, 118, 0.7);
+      --glass-accent-hover: rgba(121, 121, 149, 0.85);
     }
 
     /* ==================================================================
@@ -358,10 +361,16 @@ const Style = () => {
       border-bottom: solid 2px var(--foreground-color);
       border-left: solid 2px var(--foreground-color);
       border-right: solid 2px var(--foreground-color);
-      background: linear-gradient(0.25turn, transparent, var(--foreground-color) 25%), var(--triangle-background);
-      -webkit-backdrop-filter: var(--blur-val);
-      backdrop-filter: var(--blur-val);
-      box-shadow: 0 0 8px rgba(var(--blue-shadow-color), 0.8);
+      /* 极致玻璃导航：折射强度用 --glass token（比通用 --blur-val 高一档），
+         渐变仍以 foreground 收尾，保证白色导航文字始终有足够对比度。
+         内高光 + 折射描边给"玻璃厚度"，底边一道亮线是标志性的边缘折射。 */
+      background: linear-gradient(0.25turn, transparent, var(--glass-tint-strong) 25%), var(--triangle-background);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      box-shadow:
+        0 0 8px rgba(var(--blue-shadow-color), 0.8),
+        inset 0 0 0 1px var(--glass-border),
+        inset 0 -1px 0 var(--glass-highlight);
     }
     /* 右侧动作区（ThemeToggle + 汉堡 + 下拉面板，见 Header.js）。
        height:100% 是为了让下拉面板的 top:100% 正好落在 nav 底边
@@ -1473,10 +1482,15 @@ const Style = () => {
       max-width: 90vw;
       box-sizing: border-box;
       border-radius: 3vw;
-      box-shadow: var(--info-box-shadow);
-      -webkit-backdrop-filter: var(--blur-val) saturate(120%);
-      backdrop-filter: var(--blur-val) saturate(120%);
-      background: linear-gradient(0deg, var(--infobox-background-initial), var(--infobox-background-final));
+      /* 极致玻璃：折射强度与高光边统一走 --glass token，和导航/命令面板同一材质语言。
+         原 --info-box-shadow 保留在最外层做浮起层次。 */
+      box-shadow:
+        var(--info-box-shadow),
+        inset 0 0 0 1px var(--glass-border),
+        inset 0 1px 0 var(--glass-highlight);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      background: linear-gradient(0deg, var(--infobox-background-initial), var(--glass-tint-strong));
     }
     .arona-info-box .avatar {
       position: absolute;
@@ -2587,6 +2601,10 @@ const Style = () => {
       padding-left: 16px;
       background-color: rgba(92, 212, 255, 0.15);
       border-radius: 8px;
+      /* 引用块玻璃：轻折射 + 内描边，正文 readability 优先，blur 减半 */
+      -webkit-backdrop-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate));
+      box-shadow: inset 0 0 0 1px var(--glass-border), inset 0 1px 0 var(--glass-highlight);
     }
     html.dark .arona-content blockquote, html[theme='dark'] .arona-content blockquote {
       background-color: rgba(157, 124, 216, 0.1);
@@ -2605,18 +2623,23 @@ const Style = () => {
     html.dark .arona-content code, html[theme='dark'] .arona-content code { background-color: rgba(255, 255, 255, 0.1); }
     .arona-content pre {
       position: relative;
-      background-color: #efefef;
-      border: 1px solid var(--foreground-color);
+      /* 保留浅底保证代码字符对比度，只加一层受控折射与玻璃描边 */
+      background-color: rgba(239, 239, 239, 0.82);
+      border: 1px solid var(--glass-border);
       border-radius: 16px;
-      box-shadow: 0 0 5px #c1c1c1;
+      box-shadow:
+        0 0 5px #c1c1c1,
+        inset 0 0 0 1px var(--glass-highlight);
+      -webkit-backdrop-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate));
       overflow: hidden;
       padding: 16px;
       margin: 16px 0;
     }
     html.dark .arona-content pre, html[theme='dark'] .arona-content pre {
-      background-color: #1f1f2c;
-      border: 1px solid #383852;
-      box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+      background-color: rgba(31, 31, 44, 0.82);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 0 5px rgba(0, 0, 0, 0.3), inset 0 0 0 1px var(--glass-highlight);
     }
     .arona-content pre code { background-color: transparent; padding: 0; line-height: 1.6; }
     .arona-content h1, .arona-content h2, .arona-content h3,
@@ -3924,8 +3947,14 @@ const MOTION_CSS = {
       padding: 10px 12px;
       border-radius: 12px;
       background: rgba(var(--tl-shadow-rgb), 0.08);
-      border: 1px solid rgba(var(--tl-shadow-rgb), 0.22);
-      box-shadow: 0 5px 16px rgba(var(--tl-shadow-rgb), 0.12);
+      /* 玻璃卡片：折射 + 内高光描边，与全站 --glass 材质统一。
+         底仍用 tl-shadow 半透明，字号小所以 blur 减半避免糊字。 */
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 5px 16px rgba(var(--tl-shadow-rgb), 0.12),
+        inset 0 0 0 1px var(--glass-highlight);
+      -webkit-backdrop-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate));
       box-sizing: border-box;
     }
     .arona-tl-node.is-above .arona-tl-card { bottom: calc(50% + 16px); }
