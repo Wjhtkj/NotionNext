@@ -154,13 +154,14 @@ const Style = () => {
          shadow           = 浮起层次，避免和背景糊成一片
          深色模式在下方覆盖同一组变量，组件样式不用写两套。
          ================================================================== */
-      /* 通透棱镜档：tint 降一档让背后内容透出来，blur 同步略降；
-         对比度不再靠高 tint，而靠下面 --glass-prism 的边缘色散 +
-         --glass-iridescent 的极薄虹彩，把"玻璃感"从面转移到边。 */
-      --glass-blur: 30px;
+      /* 通透棱镜档（明亮再提透）：tint 再降一档让背后内容更透出，
+         blur 略升把透出的内容虚化得更柔，避免"透但乱"。
+         对比度不靠高 tint，而靠 --glass-prism 边缘色散 +
+         --glass-iridescent 极薄虹彩，把"玻璃感"从面转移到边。 */
+      --glass-blur: 34px;
       --glass-saturate: 2.2;
-      --glass-tint: rgba(255, 255, 255, 0.31);
-      --glass-tint-strong: rgba(255, 255, 255, 0.56);
+      --glass-tint: rgba(255, 255, 255, 0.22);
+      --glass-tint-strong: rgba(255, 255, 255, 0.46);
       --glass-border: rgba(255, 255, 255, 0.78);
       --glass-highlight: rgba(255, 255, 255, 0.95);
       --glass-sheen: rgba(255, 255, 255, 0.78);
@@ -228,11 +229,11 @@ const Style = () => {
       --search-item-bg: #1f1f2c;
       --search-item-shadow: rgba(0, 0, 0, 0.5);
 
-      /* Liquid Glass 通透棱镜档 —— 深色 tint 降一档，冷紫折射保留 */
-      --glass-blur: 28px;
+      /* Liquid Glass 通透棱镜档 —— 深色 tint 同步再降一档，冷紫折射保留 */
+      --glass-blur: 30px;
       --glass-saturate: 2.1;
-      --glass-tint: rgba(38, 32, 54, 0.42);
-      --glass-tint-strong: rgba(48, 40, 66, 0.62);
+      --glass-tint: rgba(38, 32, 54, 0.36);
+      --glass-tint-strong: rgba(48, 40, 66, 0.54);
       --glass-border: rgba(190, 160, 240, 0.5);
       --glass-highlight: rgba(210, 185, 250, 0.78);
       --glass-sheen: rgba(190, 160, 240, 0.62);
@@ -1022,9 +1023,9 @@ const Style = () => {
          正好等于版心宽度；max-height 已是显式视口单位，不受该包含块影响。 */
       .arona-header .menu {
         position: fixed;
-        /* 悬浮液态玻璃卡片：四周留白，背后能看到模糊的 banner 边缘，
-           卡片内部用不透明底保证菜单文字不被大字干扰（A/B 实测半透明
-           会让 banner 大字透出、文字读不清）。 */
+        /* 悬浮液态玻璃卡片：四周留白，背后能看到模糊的 banner 边缘。
+           改为真玻璃——半透明 tint + 全局 34px blur 把 banner 大字虚化成
+           柔色块而非可读文字，菜单文字压在其上仍清晰（上线实测确认）。 */
         top: 70px;
         left: 10px;
         right: 10px;
@@ -1035,22 +1036,22 @@ const Style = () => {
         -webkit-overflow-scrolling: touch;
         margin: 0;
         padding: 12px clamp(12px, 4vw, 18px) 16px;
-        /* 玻璃材质：不透明底 + 斜向折射光带 + 顶部高光 + 主题纹理。
-           backdrop-filter 增强边缘通透感，主体靠材质本身表达玻璃感。 */
-        background-color: var(--general-background-color);
+        /* 玻璃材质：半透明 tint + 虹彩薄膜 + 全局 blur/saturate + 棱镜边，
+           和命令面板 / 欢迎卡 / 侧栏卡同一套语言。 */
+        background-color: var(--glass-tint-strong);
         background-image:
-          linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 28%, transparent 72%, rgba(var(--blue-shadow-color),0.18) 100%),
-          radial-gradient(110% 60% at 0% 0%, rgba(var(--blue-shadow-color), 0.24), transparent 58%),
+          var(--glass-iridescent),
+          radial-gradient(110% 60% at 0% 0%, rgba(var(--blue-shadow-color), 0.18), transparent 58%),
           var(--triangle-background);
         background-blend-mode: normal, screen, normal;
-        -webkit-backdrop-filter: blur(24px) saturate(1.7);
-        backdrop-filter: blur(24px) saturate(1.7);
-        border: 1px solid rgba(var(--blue-shadow-color), 0.4);
+        -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+        backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+        border: 1px solid var(--glass-border);
         border-radius: 18px;
         box-shadow:
+          var(--glass-prism),
           0 20px 50px rgba(0,0,0,0.5),
-          0 0 0 1px rgba(255,255,255,0.06) inset,
-          0 1px 0 rgba(255,255,255,0.22) inset;
+          inset 0 1px 0 var(--glass-highlight);
         visibility: hidden;
         opacity: 0;
         /* 从上方 16px + 轻微缩小处滑入，配合指数缓动，展开更有「浮起」质感 */
@@ -3081,12 +3082,16 @@ const Style = () => {
     #theme-arona .notion-bookmark {
       display: flex;
       background-color: var(--glass-tint);
-      background-image: linear-gradient(120deg, var(--glass-sheen), transparent 38%);
+      /* 换掉原来那条 0.78 白色斜切高光——浅色下会把卡片左半边刷白、
+         和背景糊成一片。改用极薄虹彩薄膜，和命令面板/欢迎卡同语言。 */
+      background-image: var(--glass-iridescent);
       border: 1px solid var(--glass-border);
       border-radius: 16px;
-      -webkit-backdrop-filter: blur(10px) saturate(1.4);
-      backdrop-filter: blur(10px) saturate(1.4);
+      /* 接回全局 token，不再硬编码 10px/1.4，跟随全站通透档同步 */
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       box-shadow:
+        var(--glass-prism),
         inset 0 1px 0 var(--glass-highlight),
         0 6px 20px var(--glass-shadow);
       overflow: hidden;
@@ -3099,6 +3104,7 @@ const Style = () => {
       transform: translateY(-2px);
       background-color: var(--glass-tint-strong);
       box-shadow:
+        var(--glass-prism),
         inset 0 0 0 1px var(--glass-highlight),
         inset 0 1px 0 var(--glass-highlight),
         0 12px 30px var(--glass-shadow);
