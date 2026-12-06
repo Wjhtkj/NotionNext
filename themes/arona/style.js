@@ -154,19 +154,26 @@ const Style = () => {
          shadow           = 浮起层次，避免和背景糊成一片
          深色模式在下方覆盖同一组变量，组件样式不用写两套。
          ================================================================== */
-      /* 极致档（用户选 +++）：折射/高光/描边全面加力。
-         tint 刻意不降——浅色降 tint 会让正文小字对比度失守；
-         玻璃感靠 blur + saturate + 亮边拉开，而不是靠"更透"。 */
-      --glass-blur: 36px;
-      --glass-saturate: 2.5;
-      --glass-tint: rgba(255, 255, 255, 0.42);
-      --glass-tint-strong: rgba(255, 255, 255, 0.7);
-      --glass-border: rgba(255, 255, 255, 0.9);
-      --glass-highlight: rgba(255, 255, 255, 0.98);
-      --glass-sheen: rgba(255, 255, 255, 0.85);
-      --glass-shadow: rgba(40, 135, 200, 0.34);
-      --glass-accent: rgba(66, 92, 139, 0.68);
-      --glass-accent-hover: rgba(51, 73, 93, 0.85);
+      /* 通透棱镜档：tint 降一档让背后内容透出来，blur 同步略降；
+         对比度不再靠高 tint，而靠下面 --glass-prism 的边缘色散 +
+         --glass-iridescent 的极薄虹彩，把"玻璃感"从面转移到边。 */
+      --glass-blur: 30px;
+      --glass-saturate: 2.2;
+      --glass-tint: rgba(255, 255, 255, 0.31);
+      --glass-tint-strong: rgba(255, 255, 255, 0.56);
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --glass-highlight: rgba(255, 255, 255, 0.95);
+      --glass-sheen: rgba(255, 255, 255, 0.78);
+      --glass-shadow: rgba(40, 135, 200, 0.3);
+      --glass-accent: rgba(66, 92, 139, 0.62);
+      --glass-accent-hover: rgba(51, 73, 93, 0.8);
+      /* 棱镜色散：白光经玻璃边缘分成青/品红/淡金三色。
+         只贴在边（inset 错位），中间文字区完全不受影响。 */
+      --glass-prism: inset 2px 0 0 -1px rgba(96, 214, 255, 0.42),
+                     inset -2px 0 0 -1px rgba(255, 132, 214, 0.38),
+                     inset 0 -1px 0 -1px rgba(255, 206, 128, 0.35);
+      /* 虹彩薄膜：极淡的多色斜向渐变，叠在 tint 上做出棱镜反光 */
+      --glass-iridescent: linear-gradient(115deg, rgba(120, 210, 255, 0.10) 0%, rgba(180, 150, 255, 0.07) 32%, rgba(255, 170, 210, 0.06) 60%, rgba(255, 220, 150, 0.05) 100%);
     }
 
     /* ==================================================================
@@ -221,17 +228,22 @@ const Style = () => {
       --search-item-bg: #1f1f2c;
       --search-item-shadow: rgba(0, 0, 0, 0.5);
 
-      /* Liquid Glass 极致档 —— 深色强化冷紫折射，白高光会糊脸所以仍用紫高光 */
-      --glass-blur: 34px;
-      --glass-saturate: 2.4;
-      --glass-tint: rgba(38, 32, 54, 0.54);
-      --glass-tint-strong: rgba(48, 40, 66, 0.76);
-      --glass-border: rgba(190, 160, 240, 0.55);
-      --glass-highlight: rgba(210, 185, 250, 0.72);
-      --glass-sheen: rgba(190, 160, 240, 0.6);
+      /* Liquid Glass 通透棱镜档 —— 深色 tint 降一档，冷紫折射保留 */
+      --glass-blur: 28px;
+      --glass-saturate: 2.1;
+      --glass-tint: rgba(38, 32, 54, 0.42);
+      --glass-tint-strong: rgba(48, 40, 66, 0.62);
+      --glass-border: rgba(190, 160, 240, 0.5);
+      --glass-highlight: rgba(210, 185, 250, 0.78);
+      --glass-sheen: rgba(190, 160, 240, 0.62);
       --glass-shadow: rgba(0, 0, 0, 0.55);
-      --glass-accent: rgba(92, 92, 118, 0.7);
-      --glass-accent-hover: rgba(121, 121, 149, 0.85);
+      --glass-accent: rgba(92, 92, 118, 0.66);
+      --glass-accent-hover: rgba(121, 121, 149, 0.82);
+      /* 深色棱镜色散：深底上用更亮的青/品红才看得见彩边 */
+      --glass-prism: inset 2px 0 0 -1px rgba(110, 226, 255, 0.5),
+                     inset -2px 0 0 -1px rgba(255, 150, 226, 0.46),
+                     inset 0 -1px 0 -1px rgba(222, 196, 255, 0.4);
+      --glass-iridescent: linear-gradient(115deg, rgba(120, 220, 255, 0.09) 0%, rgba(186, 150, 255, 0.08) 32%, rgba(255, 160, 220, 0.07) 60%, rgba(230, 205, 255, 0.06) 100%);
     }
 
     /* ==================================================================
@@ -369,6 +381,7 @@ const Style = () => {
       backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       box-shadow:
         0 0 8px rgba(var(--blue-shadow-color), 0.8),
+        var(--glass-prism),
         inset 0 0 0 1px var(--glass-border),
         inset 0 -1px 0 var(--glass-highlight);
     }
@@ -1486,11 +1499,12 @@ const Style = () => {
          原 --info-box-shadow 保留在最外层做浮起层次。 */
       box-shadow:
         var(--info-box-shadow),
+        var(--glass-prism),
         inset 0 0 0 1px var(--glass-border),
         inset 0 1px 0 var(--glass-highlight);
       -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-      background: linear-gradient(0deg, var(--infobox-background-initial), var(--glass-tint-strong));
+      background: var(--glass-iridescent), linear-gradient(0deg, var(--infobox-background-initial), var(--glass-tint-strong));
     }
     .arona-info-box .avatar {
       position: absolute;
@@ -2711,12 +2725,13 @@ const Style = () => {
          鼠标跟随高光 ::after 与进场动画照常叠加在玻璃之上。
          不用 --glass-tint-strong：侧栏字多，保持较高不透明度护住可读性。 */
       background-color: var(--glass-tint);
-      background-image: linear-gradient(135deg, var(--glass-sheen), transparent 34%);
+      background-image: var(--glass-iridescent);
       border: 1px solid var(--glass-border);
       border-radius: 24px;
       -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       box-shadow:
+        var(--glass-prism),
         inset 0 1px 0 var(--glass-highlight),
         0 8px 26px var(--glass-shadow);
       margin-bottom: 20px;
@@ -4091,10 +4106,12 @@ const UI_CSS = {
          tint 半透明 + 背景折射 + 折射描边 + 顶部内高光，四件套齐活。 */
       border-radius: 24px;
       border: 1px solid var(--glass-border);
-      background: var(--glass-tint-strong);
+      /* 虹彩薄膜叠在 tint 上：多色斜向渐变，模拟棱镜在玻璃表面的反光 */
+      background: var(--glass-iridescent), var(--glass-tint-strong);
       -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       box-shadow:
+        var(--glass-prism),
         inset 0 1px 0 var(--glass-highlight),
         inset 0 -1px 0 rgba(255, 255, 255, .12),
         0 20px 60px var(--glass-shadow);
