@@ -572,25 +572,56 @@ const Style = () => {
     }
     .arona-header .menu li.has-sub > .sub-menu li a .sub-icon { font-size: 13px; }
 
-    /* 触屏设备没有 hover，桌面横向菜单的子菜单改为常驻缩进显示，保证可点。
-       仅限 >768px：移动端 ≤768px 走抽屉 + accordion，子菜单样式由下方
-       抽屉规则（.menu-drawer-open ... .sub-menu）完整接管；若这里也常驻
-       显示，抽屉关闭后 .menu-drawer-open 类被移除、依赖它的 display:none
-       收起规则随之失效，二级菜单会穿透隐藏的抽屉卡在页面上。 */
+    /* 触屏宽屏（>768px、无 hover，如 iPad 横屏 / 触屏笔记本）：
+       子菜单不能常驻展开——那会强制摊开、遮挡 banner、挤压导航。
+       改为点击展开：父项 <a> 仍是可直接跳转的链接，旁边独立显示 .sub-toggle
+       箭头按钮，点它给 li 加 .sub-expanded（Header.js 的 state）才展开浮层；
+       点父项文字照常跳转，点外部 / Esc 收起（Header.js 统一处理）。
+       移动端 ≤768px 走下方抽屉 + accordion，样式由抽屉规则完整接管。 */
     @media (hover: none) and (min-width: 769px) {
-      .arona-header .menu li.has-sub > .sub-menu {
-        position: static;
-        transform: none;
-        min-width: 0;
-        margin: 0 0 4px 12px;
+      .arona-header .menu li.has-sub > a { padding-right: 30px; box-sizing: border-box; }
+      .arona-header .menu li.has-sub > .sub-toggle {
+        display: flex;
+        position: absolute;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 28px;
+        height: 28px;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        z-index: 2;
+      }
+      .arona-header .menu li.has-sub > a .sub-arrow { display: none; }
+      .arona-header .menu li.has-sub > .sub-toggle i {
+        display: inline-block;
+        transition: transform var(--arona-dur-base) var(--arona-ease-inout);
+      }
+      .arona-header .menu li.has-sub.sub-expanded > .sub-toggle i { transform: rotate(180deg); }
+      /* 关键：触屏点按父项会产生 sticky :hover / :focus-within，若不覆盖
+         桌面那套 hover 展开规则，点父项跳转的同时子菜单会误展开。
+         这里显式让 hover/focus-within 态回到收起值，只有 .sub-expanded 能开。 */
+      .arona-header .menu li.has-sub:hover > .sub-menu,
+      .arona-header .menu li.has-sub:focus-within > .sub-menu {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translateX(-50%) translateY(6px);
+      }
+      .arona-header .menu li.has-sub:hover > a .sub-arrow { transform: none; }
+      .arona-header .menu li.has-sub.sub-expanded > .sub-menu,
+      .arona-header .menu li.has-sub.sub-expanded:hover > .sub-menu,
+      .arona-header .menu li.has-sub.sub-expanded:focus-within > .sub-menu {
         opacity: 1;
         visibility: visible;
         pointer-events: auto;
-        box-shadow: none;
-        border-width: 0 0 0 2px;
-        border-radius: 0 12px 12px 0;
+        transform: translateX(-50%) translateY(0);
       }
-      .arona-header .menu li.has-sub > a .sub-arrow { transform: rotate(90deg); }
     }
 
     .arona-header .hamburger {
@@ -3729,8 +3760,8 @@ const MOTION_CSS = {
      ------------------------------------------------------------------
      桌面端用 transition-delay：延迟只定义在 :hover 展开态里，
      鼠标离开时兜底规则（无延迟）接管 → 关闭瞬时、打开错峰。
-     整段包在 @media (hover:hover) 里 —— 触屏设备上子菜单是常驻
-     展示的（见主体样式 502 行），不展开态的 opacity:0 会把它藏死。
+     整段包在 @media (hover:hover) 里 —— 触屏设备（含触屏宽屏的点击
+     展开态）不走这里的 transition，否则不展开态的 opacity:0 会把它藏死。
      移动端抽屉用 animation：display:none→block 会让 animation
      重新播放，天然就是「每次展开都重放」。 */
   navStagger: `
