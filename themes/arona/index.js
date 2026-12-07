@@ -25,6 +25,7 @@ import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import ImageShimmer from './components/ImageShimmer'
 import LinkMicro from './components/LinkMicro'
+import UpgradeLinks from './components/UpgradeLinks'
 import { PointerGlow } from './components/PointerGlow'
 import { PostLock } from './components/PostLock'
 import { ReadingFlow } from './components/ReadingFlow'
@@ -63,6 +64,7 @@ const LayoutBase = props => {
   const SHOW_READING_FLOW = siteConfig('ARONA_READING_FLOW', true, CONFIG)
   const SHOW_COUNTER_BREATH = siteConfig('ARONA_COUNTER_BREATH', true, CONFIG)
   const SHOW_LINK_MICRO = siteConfig('ARONA_LINK_MICRO', true, CONFIG)
+  const SHOW_UPGRADE_LINKS = siteConfig('ARONA_UPGRADE_HTTP_LINKS', true, CONFIG)
   const SHOW_COMMAND_PALETTE = siteConfig('ARONA_COMMAND_PALETTE', true, CONFIG)
   const SHOW_IMAGE_SHIMMER = siteConfig('ARONA_IMAGE_SHIMMER', true, CONFIG)
   const SHOW_TIMELINE_AXIS = siteConfig('ARONA_TIMELINE_AXIS', true, CONFIG)
@@ -129,6 +131,8 @@ const LayoutBase = props => {
       {SHOW_COUNTER_BREATH && <DetailBreath />}
       {/* 链接微交互：标题 # 锚点点击复制（12，下划线部分纯 CSS） */}
       {SHOW_LINK_MICRO && <LinkMicro />}
+      {/* 外链强制 HTTPS：防 http 明文友链被劫持到恶意站点 */}
+      {SHOW_UPGRADE_LINKS && <UpgradeLinks />}
       {/* 图片骨架微光：只给承载容器加覆盖层，不碰 img 的 transform/opacity */}
       {SHOW_IMAGE_SHIMMER && <ImageShimmer />}
       {/* 大事记长轴：仅日志页激活，扫描日期标题注入时间线（组件内部自判路由） */}
