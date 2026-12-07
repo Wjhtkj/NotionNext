@@ -181,8 +181,9 @@ const Style = () => {
          也糊不掉大字，只能靠不透明度硬压，观感像一块实板（"透明度不足"）。
          现在抽屉展开时解除 nav 的 backdrop-filter（见移动端抽屉规则），菜单
          blur 能直接作用于 banner，56px 足够把大字糊成不可读的柔色块，底色
-         即可降到 0.86，通透许多而文字依旧清晰。 */
-      --glass-drawer-bg: rgba(250, 252, 255, 0.86);
+         降到 0.74：背后天空/山峦色块清晰透出，玻璃感更强，而菜单文字依旧
+         清晰（A/B 实测顶部与滚动态均不干扰）。 */
+      --glass-drawer-bg: rgba(250, 252, 255, 0.74);
       --glass-drawer-blur: 56px;
       --glass-drawer-saturate: 2.8;
     }
@@ -255,7 +256,7 @@ const Style = () => {
                      inset -2px 0 0 -1px rgba(255, 150, 226, 0.46),
                      inset 0 -1px 0 -1px rgba(222, 196, 255, 0.4);
       --glass-iridescent: linear-gradient(115deg, rgba(120, 220, 255, 0.09) 0%, rgba(186, 150, 255, 0.08) 32%, rgba(255, 160, 220, 0.07) 60%, rgba(230, 205, 255, 0.06) 100%);
-      --glass-drawer-bg: rgba(30, 26, 44, 0.86);
+      --glass-drawer-bg: rgba(30, 26, 44, 0.74);
       --glass-drawer-blur: 56px;
       --glass-drawer-saturate: 2.8;
     }
