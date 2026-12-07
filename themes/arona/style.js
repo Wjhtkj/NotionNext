@@ -175,11 +175,16 @@ const Style = () => {
                      inset 0 -1px 0 -1px rgba(255, 206, 128, 0.35);
       /* 虹彩薄膜：极淡的多色斜向渐变，叠在 tint 上做出棱镜反光 */
       --glass-iridescent: linear-gradient(115deg, rgba(120, 210, 255, 0.10) 0%, rgba(180, 150, 255, 0.07) 32%, rgba(255, 170, 210, 0.06) 60%, rgba(255, 220, 150, 0.05) 100%);
-      /* 抽屉专用底：菜单浮在 banner 大字之上，通用 tint-strong(0.46)
-         会让"记录折腾与分享"透出盖住菜单文字。纯玻璃无纹路时实测
-         0.95/0.97 仍有大字残影，提到 0.99 才彻底压住；边缘棱镜彩边 /
-         顶部高光 / 外侧虚化背景仍在，属玻璃材质的局部提实（iOS 同款）。 */
-      --glass-drawer-bg: rgba(250, 252, 255, 0.99);
+      /* 抽屉专用玻璃：菜单浮在 banner 大字之上。
+         早先用 0.99 实底压字，是因为 nav 的 backdrop-filter 会创建 backdrop
+         root，把菜单的模糊采样域限制在 nav 内、够不到 banner——再高的 blur
+         也糊不掉大字，只能靠不透明度硬压，观感像一块实板（"透明度不足"）。
+         现在抽屉展开时解除 nav 的 backdrop-filter（见移动端抽屉规则），菜单
+         blur 能直接作用于 banner，56px 足够把大字糊成不可读的柔色块，底色
+         即可降到 0.86，通透许多而文字依旧清晰。 */
+      --glass-drawer-bg: rgba(250, 252, 255, 0.86);
+      --glass-drawer-blur: 56px;
+      --glass-drawer-saturate: 2.8;
     }
 
     /* ==================================================================
@@ -250,7 +255,9 @@ const Style = () => {
                      inset -2px 0 0 -1px rgba(255, 150, 226, 0.46),
                      inset 0 -1px 0 -1px rgba(222, 196, 255, 0.4);
       --glass-iridescent: linear-gradient(115deg, rgba(120, 220, 255, 0.09) 0%, rgba(186, 150, 255, 0.08) 32%, rgba(255, 160, 220, 0.07) 60%, rgba(230, 205, 255, 0.06) 100%);
-      --glass-drawer-bg: rgba(30, 26, 44, 0.99);
+      --glass-drawer-bg: rgba(30, 26, 44, 0.86);
+      --glass-drawer-blur: 56px;
+      --glass-drawer-saturate: 2.8;
     }
 
     /* ==================================================================
@@ -651,10 +658,10 @@ const Style = () => {
       margin-bottom: 5px;
       transform-origin: center;
       /* 只做位移/旋转/缩放/淡出，全是合成属性。
-         指数缓动让三条杠变 X 的过程干净利落、不拖泥带水。 */
+         指数缓动让三条杠变 X 的过程干净利落；380ms→180ms 提速跟手。 */
       transition:
-        transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
-        opacity 160ms ease-out;
+        transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 120ms ease-out;
     }
     .arona-header .hamburger .line:last-child { margin-bottom: 0; }
     .arona-header .hamburger.active .line:nth-child(1) { transform: translateY(7.5px) rotate(45deg); }
@@ -1010,6 +1017,28 @@ const Style = () => {
       /* 桌面端的 display:none 兜底在移动端要放开 */
       .arona-header .menu-backdrop { display: block; }
 
+      /* 抽屉展开时解除 nav 的 backdrop root。
+         nav 常驻 backdrop-filter 会把后代 .menu 的模糊采样域限制在 nav 内，
+         菜单就够不到下方的 banner 大字——实测即便 blur 160px 大字仍清晰，
+         只能靠底色不透明度硬压。展开期间临时解除，菜单 56px blur 才能把
+         大字糊成不可读的柔色块，底色得以降到 0.86（通透且文字清晰）。
+         收起后由 .menu-drawer-open 的移除自动恢复 nav 玻璃，平时不受影响。
+         解除 blur 后 nav 自身失去磨砂，故用更实的渐变补偿，避免滚动时
+         背后文章文字透出影响顶部图标可读性。 */
+      .arona-header.menu-drawer-open nav {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background:
+          linear-gradient(0.25turn, rgba(240, 248, 255, 0.94), rgba(228, 242, 255, 0.97) 25%),
+          var(--triangle-background);
+      }
+      html.dark .arona-header.menu-drawer-open nav,
+      html[theme='dark'] .arona-header.menu-drawer-open nav {
+        background:
+          linear-gradient(0.25turn, rgba(24, 20, 36, 0.95), rgba(30, 26, 44, 0.98) 25%),
+          var(--triangle-background);
+      }
+
       /* 遮罩：fixed 铺满、盖住页面内容但压在抽屉之下。
          z-index 98 < 抽屉 99，且都在 nav（z-index 100）内。
 
@@ -1046,8 +1075,8 @@ const Style = () => {
         opacity: 0;
         pointer-events: none;
         transition:
-          opacity var(--arona-dur-base) var(--arona-ease-inout),
-          visibility var(--arona-dur-base);
+          opacity 160ms var(--arona-ease-inout),
+          visibility 160ms;
       }
       .arona-header .menu-backdrop.is-open {
         visibility: visible;
@@ -1076,11 +1105,13 @@ const Style = () => {
         margin: 0;
         padding: 12px clamp(12px, 4vw, 18px) 16px;
         /* 纯玻璃材质：不要三角形纹路 / 虹彩 / 径向渐变等图案，只留玻璃本体——
-           半透明实底（挡 banner 大字，守住文字可读性）+ 全局 blur/saturate
-           + 棱镜折射边 + 顶部高光。通透感由 backdrop-filter 透出背后虚化色块表达。 */
+           半透明 tint + 抽屉专用强 blur/saturate（展开时 nav 的 backdrop root
+           已解除，模糊能直接作用于 banner）+ 棱镜折射边 + 顶部高光。
+           通透感由 backdrop-filter 透出背后虚化色块表达，大字被糊成柔色，
+           菜单文字压在其上仍清晰。 */
         background-color: var(--glass-drawer-bg);
-        -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-        backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+        -webkit-backdrop-filter: blur(var(--glass-drawer-blur)) saturate(var(--glass-drawer-saturate));
+        backdrop-filter: blur(var(--glass-drawer-blur)) saturate(var(--glass-drawer-saturate));
         border: 1px solid var(--glass-border);
         border-radius: 18px;
         box-shadow:
@@ -1089,13 +1120,14 @@ const Style = () => {
           inset 0 1px 0 var(--glass-highlight);
         visibility: hidden;
         opacity: 0;
-        /* 从上方 16px + 轻微缩小处滑入，配合指数缓动，展开更有「浮起」质感 */
+        /* 从上方 16px + 轻微缩小处滑入，指数缓动保留「浮起」质感。
+           展开提速：transform 420ms→200ms、opacity/visibility 260ms→160ms。 */
         transform: translateY(-16px) scale(0.98);
         transform-origin: top center;
         transition:
-          opacity var(--arona-dur-base) var(--arona-ease-out),
-          transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
-          visibility var(--arona-dur-base);
+          opacity 160ms var(--arona-ease-out),
+          transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+          visibility 160ms;
         pointer-events: none;
       }
       .arona-header.menu-drawer-open .menu {
@@ -1104,17 +1136,17 @@ const Style = () => {
         transform: translateY(0) scale(1);
         pointer-events: auto;
       }
-      /* 菜单项错峰入场：从左侧 14px 淡入，间隔 50ms，像水波依次展开。
-         总时长控制在 6 项 × 50ms = 300ms 内，不拖沓。 */
+      /* 菜单项错峰入场：从左侧 14px 淡入，间隔 20ms 像水波依次展开。
+         提速项时长 460ms→260ms、间隔 50ms→20ms，整组收尾约 380ms。 */
       .arona-header.menu-drawer-open .menu > ul > li {
-        animation: arona-nav-in 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: arona-nav-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
       }
-      .arona-header.menu-drawer-open .menu > ul > li:nth-child(1) { animation-delay: 40ms; }
-      .arona-header.menu-drawer-open .menu > ul > li:nth-child(2) { animation-delay: 90ms; }
-      .arona-header.menu-drawer-open .menu > ul > li:nth-child(3) { animation-delay: 140ms; }
-      .arona-header.menu-drawer-open .menu > ul > li:nth-child(4) { animation-delay: 190ms; }
-      .arona-header.menu-drawer-open .menu > ul > li:nth-child(5) { animation-delay: 240ms; }
-      .arona-header.menu-drawer-open .menu > ul > li:nth-child(6) { animation-delay: 290ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(1) { animation-delay: 20ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(2) { animation-delay: 40ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(3) { animation-delay: 60ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(4) { animation-delay: 80ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(5) { animation-delay: 100ms; }
+      .arona-header.menu-drawer-open .menu > ul > li:nth-child(6) { animation-delay: 120ms; }
       @keyframes arona-nav-in {
         from { opacity: 0; transform: translateX(-14px); }
         to { opacity: 1; transform: translateX(0); }
