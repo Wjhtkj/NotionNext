@@ -1041,14 +1041,10 @@ const Style = () => {
         -webkit-overflow-scrolling: touch;
         margin: 0;
         padding: 12px clamp(12px, 4vw, 18px) 16px;
-        /* 玻璃材质：专用实底挡 banner 大字 + 虹彩薄膜 + 全局 blur/saturate
-           + 棱镜边，和命令面板 / 欢迎卡 / 侧栏卡同一套材质语言。 */
+        /* 纯玻璃材质：不要三角形纹路 / 虹彩 / 径向渐变等图案，只留玻璃本体——
+           半透明实底（挡 banner 大字，守住文字可读性）+ 全局 blur/saturate
+           + 棱镜折射边 + 顶部高光。通透感由 backdrop-filter 透出背后虚化色块表达。 */
         background-color: var(--glass-drawer-bg);
-        background-image:
-          var(--glass-iridescent),
-          radial-gradient(110% 60% at 0% 0%, rgba(var(--blue-shadow-color), 0.18), transparent 58%),
-          var(--triangle-background);
-        background-blend-mode: normal, screen, normal;
         -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
         backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
         border: 1px solid var(--glass-border);
