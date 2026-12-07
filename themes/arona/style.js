@@ -180,12 +180,13 @@ const Style = () => {
          root，把菜单的模糊采样域限制在 nav 内、够不到 banner——再高的 blur
          也糊不掉大字，只能靠不透明度硬压，观感像一块实板（"透明度不足"）。
          现在抽屉展开时解除 nav 的 backdrop-filter（见移动端抽屉规则），菜单
-         blur 能直接作用于 banner，56px 足够把大字糊成不可读的柔色块，底色
-         降到 0.47（用户指定）：背后色块高度透出、玻璃感拉满，菜单文字依旧
-         清晰（0.47 实测顶部/滚动态，可读大字只在菜单下方欢迎卡、不干扰）。 */
+         blur 能直接作用于 banner，20px 弱毛玻璃即可把大字糊成不可读柔色块，
+         底色 0.47：背后色块高度透出、弱毛玻璃质感，菜单文字依旧清晰。
+         弱毛玻璃而非强模糊：模糊只作用于菜单面板本身，nav 展开时因此不再
+         需要实底补偿（改用半透明渐变），通透性观感前后一致。 */
       --glass-drawer-bg: rgba(250, 252, 255, 0.47);
-      --glass-drawer-blur: 56px;
-      --glass-drawer-saturate: 2.8;
+      --glass-drawer-blur: 20px;
+      --glass-drawer-saturate: 1.4;
     }
 
     /* ==================================================================
@@ -257,8 +258,8 @@ const Style = () => {
                      inset 0 -1px 0 -1px rgba(222, 196, 255, 0.4);
       --glass-iridescent: linear-gradient(115deg, rgba(120, 220, 255, 0.09) 0%, rgba(186, 150, 255, 0.08) 32%, rgba(255, 160, 220, 0.07) 60%, rgba(230, 205, 255, 0.06) 100%);
       --glass-drawer-bg: rgba(30, 26, 44, 0.47);
-      --glass-drawer-blur: 56px;
-      --glass-drawer-saturate: 2.8;
+      --glass-drawer-blur: 20px;
+      --glass-drawer-saturate: 1.4;
     }
 
     /* ==================================================================
@@ -1021,22 +1022,24 @@ const Style = () => {
       /* 抽屉展开时解除 nav 的 backdrop root。
          nav 常驻 backdrop-filter 会把后代 .menu 的模糊采样域限制在 nav 内，
          菜单就够不到下方的 banner 大字——实测即便 blur 160px 大字仍清晰，
-         只能靠底色不透明度硬压。展开期间临时解除，菜单 56px blur 才能把
-         大字糊成不可读的柔色块，底色得以降到 0.86（通透且文字清晰）。
+         只能靠底色不透明度硬压。展开期间临时解除，菜单 20px 弱毛玻璃即可
+         把大字糊成不可读柔色块，底色得以降到 0.47（极透 + 文字清晰）。
          收起后由 .menu-drawer-open 的移除自动恢复 nav 玻璃，平时不受影响。
-         解除 blur 后 nav 自身失去磨砂，故用更实的渐变补偿，避免滚动时
-         背后文章文字透出影响顶部图标可读性。 */
+         关键：解除 blur 后不再用实底渐变（那样展开瞬间导航栏会从毛玻璃
+         突变成实板、通透性观感断裂），改用半透明渐变——观感与平时玻璃
+         一致，展开前后导航栏同样通透；实测滚动时背后文字仅淡透、不影响
+         顶部图标可读性。 */
       .arona-header.menu-drawer-open nav {
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
         background:
-          linear-gradient(0.25turn, rgba(240, 248, 255, 0.94), rgba(228, 242, 255, 0.97) 25%),
+          linear-gradient(0.25turn, rgba(240, 248, 255, 0.72), rgba(228, 242, 255, 0.77) 25%),
           var(--triangle-background);
       }
       html.dark .arona-header.menu-drawer-open nav,
       html[theme='dark'] .arona-header.menu-drawer-open nav {
         background:
-          linear-gradient(0.25turn, rgba(24, 20, 36, 0.95), rgba(30, 26, 44, 0.98) 25%),
+          linear-gradient(0.25turn, rgba(24, 20, 36, 0.72), rgba(30, 26, 44, 0.77) 25%),
           var(--triangle-background);
       }
 
@@ -1106,8 +1109,8 @@ const Style = () => {
         margin: 0;
         padding: 12px clamp(12px, 4vw, 18px) 16px;
         /* 纯玻璃材质：不要三角形纹路 / 虹彩 / 径向渐变等图案，只留玻璃本体——
-           半透明 tint + 抽屉专用强 blur/saturate（展开时 nav 的 backdrop root
-           已解除，模糊能直接作用于 banner）+ 棱镜折射边 + 顶部高光。
+           半透明 tint + 抽屉专用弱毛玻璃 blur20/saturate1.4（展开时 nav 的
+           backdrop root 已解除，模糊能直接作用于 banner）+ 棱镜折射边 + 顶部高光。
            通透感由 backdrop-filter 透出背后虚化色块表达，大字被糊成柔色，
            菜单文字压在其上仍清晰。 */
         background-color: var(--glass-drawer-bg);
