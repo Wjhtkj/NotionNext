@@ -579,15 +579,17 @@ const Style = () => {
        点父项文字照常跳转，点外部 / Esc 收起（Header.js 统一处理）。
        移动端 ≤768px 走下方抽屉 + accordion，样式由抽屉规则完整接管。 */
     @media (hover: none) and (min-width: 769px) {
-      .arona-header .menu li.has-sub > a { padding-right: 30px; box-sizing: border-box; }
+      .arona-header .menu li.has-sub > a { padding-right: 36px; box-sizing: border-box; }
       .arona-header .menu li.has-sub > .sub-toggle {
         display: flex;
         position: absolute;
-        right: 0;
+        right: -8px;
         top: 50%;
         transform: translateY(-50%);
-        width: 28px;
-        height: 28px;
+        /* 44×44 命中区符合 iOS 触控标准，视觉箭头仍只有 12px，
+           多余空间是透明 padding，不挤占父项文字 */
+        width: 44px;
+        height: 44px;
         align-items: center;
         justify-content: center;
         padding: 0;
