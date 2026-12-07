@@ -205,9 +205,9 @@ export const Header = props => {
     return () => document.removeEventListener('click', onBackdrop)
   }, [drawerOpen])
 
-  /* Esc 关闭（桌面端不响应，桌面没有抽屉）。 */
+  /* Esc 关闭：抽屉打开时关抽屉；触屏宽屏子菜单展开时收子菜单。 */
   useEffect(() => {
-    if (!drawerOpen) return
+    if (!drawerOpen && expandedSub === null) return
     const onKey = e => {
       if (e.key === 'Escape') {
         setDrawerOpen(false)
@@ -216,35 +216,44 @@ export const Header = props => {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [drawerOpen])
+  }, [drawerOpen, expandedSub])
 
-  /* 视口从窄屏拉回宽屏时收起抽屉，否则会残留一个覆盖层挡住页面。 */
+  /* 视口跨越 768px 断点时重置抽屉与子菜单展开态：
+     变宽 → 收起抽屉（否则残留覆盖层挡页面）；
+     变窄 → 收起子菜单（否则触屏宽屏的展开态带进抽屉，位置全乱）。 */
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 768px)')
-    const onChange = e => {
-      if (!e.matches) {
-        setDrawerOpen(false)
-        setExpandedSub(null)
-      }
+    const onChange = () => {
+      setDrawerOpen(false)
+      setExpandedSub(null)
     }
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  // 点击外部关闭
+  // 点击外部关闭。两条独立逻辑：
+  //   1) 桌面下拉面板 open —— 点 nav 外部收起；
+  //   2) 子菜单 expandedSub —— 触屏宽屏 / 抽屉里点非 .sub-toggle 区域都收起。
+  //      触屏宽屏没有 hover，靠点外部收起是标准交互，否则展开态会一直卡住。
   useEffect(() => {
     const onDocClick = e => {
-      if (!open) return
-      if (navRef.current && navRef.current.contains(e.target)) {
-        // 点击汉堡自身由 onClick 处理，这里只处理面板内部
-        if (e.target.closest && e.target.closest('.hamburger')) return
-        if (e.target.closest && e.target.closest('.arona-dropdown')) return
+      if (open) {
+        if (navRef.current && navRef.current.contains(e.target)) {
+          // 点击汉堡自身由 onClick 处理，这里只处理面板内部
+          if (e.target.closest && e.target.closest('.hamburger')) return
+          if (e.target.closest && e.target.closest('.arona-dropdown')) return
+        }
+        setOpen(false)
       }
-      setOpen(false)
+      if (expandedSub !== null) {
+        // 点展开按钮本身交给它的 onClick 处理（toggle），不要在这里误关
+        if (e.target.closest && e.target.closest('.sub-toggle')) return
+        setExpandedSub(null)
+      }
     }
     document.addEventListener('click', onDocClick)
     return () => document.removeEventListener('click', onDocClick)
-  }, [open])
+  }, [open, expandedSub])
 
   // 路由变化关闭
   useEffect(() => {
@@ -455,7 +464,7 @@ export const Header = props => {
                   key={index}
                   className={
                     (subs.length > 0 ? 'has-sub ' : '') +
-                    (drawerOpen && expandedSub === index ? 'sub-expanded' : '')
+                    (expandedSub === index ? 'sub-expanded' : '')
                   }>
                   <SmartLink
                     href={parentHref}
@@ -473,7 +482,7 @@ export const Header = props => {
                       type='button'
                       className='sub-toggle'
                       aria-label={`${expandedSub === index ? '收起' : '展开'}${link.name}子菜单`}
-                      aria-expanded={drawerOpen && expandedSub === index}
+                      aria-expanded={expandedSub === index}
                       onClick={e => {
                         e.preventDefault()
                         e.stopPropagation()
