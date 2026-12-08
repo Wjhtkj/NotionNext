@@ -1537,10 +1537,11 @@ const Style = () => {
       justify-content: center;
       z-index: 100;
       /* text-shadow 的过渡同样是逐帧重绘（欢迎框是大字号，模糊半径大），
-         换肤时颜色本来就在圆形揭幕里被盖住，没必要做过渡。 */
-      transition:
-        transform var(--arona-dur-base) var(--arona-ease-out),
-        color var(--arona-dur-slow) var(--arona-ease-inout);
+         换肤时颜色本来就在圆形揭幕里被盖住，没必要做过渡。
+         3D 倾斜不再走 CSS transition：WelcomeBox.js 用 rAF 逐帧写 transform
+         （cur 逼近 target 已自带缓动），若再叠 0.26s transition 会让倾斜
+         永远慢半拍、产生果冻感，且与陀螺仪高频更新打架。只保留 color 过渡。 */
+      transition: color var(--arona-dur-slow) var(--arona-ease-inout);
     }
     .arona-welcome-text {
       /* 由 span 改为 h1 后需显式清掉 h1 默认 margin-top，避免顶部多出空隙 */

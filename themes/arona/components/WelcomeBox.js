@@ -30,77 +30,124 @@ export const WelcomeBox = () => {
 
   const social = siteConfig('ARONA_SOCIAL', [], CONFIG)
 
-  // 视差
+  // 3D 视差：桌面跟随指针，移动端随设备姿态（陀螺仪），无传感器时自动摆动兜底
   useEffect(() => {
     const box = boxRef.current
     const info = infoRef.current
     if (!box || !info) return
     const MULTIPLE = 30
+    const MAX_TILT = 5
     /* 渐变角度不用每帧都改。
        .arona-info-box 上有 backdrop-filter，改它自己的背景会让这块
        半透明玻璃每帧重新合成一次背后的模糊 —— 60fps 下这是本页最贵的
-       一段绘制。角度本身变化很慢（鼠标平移几十像素才差几度），
-       压到 ~10fps 肉眼几乎看不出，绘制次数少 6 倍。 */
+       一段绘制。角度本身变化很慢，压到 ~10fps 肉眼几乎看不出，绘制少 6 倍。 */
     const GRADIENT_INTERVAL = 100
     let lastGradient = 0
     let rect = null
-    let ticking = false
-    let lastEvent = null
+    let raf = 0
+    let disposed = false
+    // cur 逐帧逼近 target，纯合成层插值，避免突变；两者都是角度(deg)
+    let curX = 0, curY = 0, targetX = 0, targetY = 0
+    // 触屏设备走陀螺仪/自动摆动；桌面走指针视差
+    const coarse = window.matchMedia('(hover: none)').matches
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let orientOn = false
+    // 以首次读数为零点，消除各人握持姿态差异（否则有人拿手机天然偏 30°）
+    let baseBeta = null, baseGamma = null
 
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
     const getAngle = (x, y) => {
       const r = Math.atan2(y, x)
       let a = r * (180 / Math.PI)
       if (a < 0) a += 360
       return a
     }
-
     /* 原来每个 pointermove 都直接 getBoundingClientRect()：这是同步布局读，
        鼠标划过时每帧强制一次样式计算。改成缓存，只在 resize/scroll 后失效。 */
-    const measure = () => {
-      rect = box.getBoundingClientRect()
-    }
+    const measure = () => { rect = box.getBoundingClientRect() }
     measure()
 
-    const frame = () => {
-      ticking = false
-      const e = lastEvent
-      if (!e || !rect) return
-      const dx = e.clientX - rect.x - rect.width / 2
-      const dy = e.clientY - rect.y - rect.height / 2
-      // 倾斜用 transform，纯合成，不重绘
-      box.style.transform = `rotateY(${dx / MULTIPLE}deg) rotateX(${-dy / MULTIPLE}deg)`
+    const render = () => {
+      if (disposed) return
+      // 陀螺仪未启用/未授权时，移动端给一段轻柔的自动 3D 摆动兜底
+      if (coarse && !reduce && !orientOn) {
+        const t = performance.now()
+        targetX = Math.sin(t / 1700) * 3
+        targetY = Math.cos(t / 2200) * 4
+      }
+      curX += (targetX - curX) * 0.1
+      curY += (targetY - curY) * 0.1
+      box.style.transform = `rotateY(${curY.toFixed(2)}deg) rotateX(${curX.toFixed(2)}deg)`
       const now = performance.now()
       if (now - lastGradient >= GRADIENT_INTERVAL) {
         lastGradient = now
+        const dx = curY * MULTIPLE
+        const dy = -curX * MULTIPLE
         info.style.background = `linear-gradient(${Math.floor(getAngle(dy, dx))}deg, var(--infobox-background-initial), var(--infobox-background-final))`
       }
+      raf = window.requestAnimationFrame(render)
+    }
+    raf = window.requestAnimationFrame(render)
+
+    // 桌面：指针视差
+    const parallax = e => {
+      if (!rect) return
+      const dx = e.clientX - rect.x - rect.width / 2
+      const dy = e.clientY - rect.y - rect.height / 2
+      targetY = clamp(dx / MULTIPLE, -MAX_TILT, MAX_TILT)
+      targetX = clamp(-dy / MULTIPLE, -MAX_TILT, MAX_TILT)
+    }
+    const reset = () => { targetX = 0; targetY = 0 }
+    if (!coarse) {
+      box.addEventListener('pointermove', parallax)
+      box.addEventListener('pointerleave', reset)
     }
 
-    const parallax = e => {
-      lastEvent = e
-      // 一帧只排一次，避免快速移动时把 rAF 队列塞满
-      if (!ticking) {
-        ticking = true
-        window.requestAnimationFrame(frame)
+    /* 移动端：陀螺仪随设备姿态 3D 倾斜。
+       touchmove 会触发 pointercancel→pointerleave，旧实现在那里 reset，
+       导致手指一碰 3D 就归零——这正是移动端「3D 消失」的根因。
+       现在移动端不再挂 pointer leave reset，改由 deviceorientation 驱动。 */
+    const onOrient = e => {
+      if (e.beta == null && e.gamma == null) return
+      if (baseBeta === null) { baseBeta = e.beta || 0; baseGamma = e.gamma || 0 }
+      // gamma=左右倾 → rotateY；beta=前后倾 → rotateX；灵敏度 0.2，夹在 ±5°
+      targetX = clamp(-((e.beta || 0) - baseBeta) * 0.2, -MAX_TILT, MAX_TILT)
+      targetY = clamp(((e.gamma || 0) - baseGamma) * 0.2, -MAX_TILT, MAX_TILT)
+    }
+    const enableOrient = () => {
+      if (orientOn || reduce || typeof window.DeviceOrientationEvent === 'undefined') return
+      orientOn = true
+      window.addEventListener('deviceorientation', onOrient)
+    }
+    let askPermission = null
+    if (coarse && !reduce) {
+      if (typeof window.DeviceOrientationEvent !== 'undefined' &&
+          typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+        // iOS 13+：必须在用户手势里申请权限，复用首次 touchstart
+        askPermission = async () => {
+          document.removeEventListener('touchstart', askPermission)
+          askPermission = null
+          try {
+            const r = await window.DeviceOrientationEvent.requestPermission()
+            if (r === 'granted') enableOrient()
+          } catch (e) { /* 拒绝则继续自动摆动兜底 */ }
+        }
+        document.addEventListener('touchstart', askPermission, { passive: true })
+      } else {
+        // Android 等无需授权的浏览器直接监听
+        enableOrient()
       }
     }
 
-    const reset = () => {
-      lastEvent = null
-      box.style.transform = 'rotateY(0deg) rotateX(0deg)'
-      info.style.background =
-        'linear-gradient(0deg, var(--infobox-background-initial), var(--infobox-background-final))'
-    }
-
-    /* 只挂 pointer* 系列：鼠标、触控笔、手指都能触发，
-       原来同时挂 mousemove 会让鼠标设备上每次移动跑两遍。 */
-    box.addEventListener('pointermove', parallax)
-    box.addEventListener('pointerleave', reset)
     window.addEventListener('resize', measure, { passive: true })
     window.addEventListener('scroll', measure, { passive: true })
     return () => {
+      disposed = true
+      window.cancelAnimationFrame(raf)
       box.removeEventListener('pointermove', parallax)
       box.removeEventListener('pointerleave', reset)
+      window.removeEventListener('deviceorientation', onOrient)
+      if (askPermission) document.removeEventListener('touchstart', askPermission)
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure)
     }
