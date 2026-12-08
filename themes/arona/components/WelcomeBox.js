@@ -30,6 +30,40 @@ export const WelcomeBox = () => {
 
   const social = siteConfig('ARONA_SOCIAL', [], CONFIG)
 
+  /* 首页加载飞入（复刻 blog 子站 Banner 的 fade-blur-in）。
+     Splash 开屏淡出时会派发 'arona:splash-done'，收到后给欢迎框加 fly-in
+     class 触发 scale 1.5→1 + blur→清晰的 0.8s 动画。
+     若本次没有 Splash（同会话二次访问 / Splash 被跳过），则挂载后短延时
+     自行触发一次，保证首页飞入效果始终可见。动画结束移除 class 以便复用。 */
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return undefined
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    let fired = false
+    const fire = () => {
+      if (fired) return
+      fired = true
+      box.classList.remove('arona-fly-in')
+      void box.offsetWidth // 强制重排，确保动画能重新触发
+      box.classList.add('arona-fly-in')
+    }
+    const onDone = () => fire()
+    window.addEventListener('arona:splash-done', onDone)
+    /* 兜底：若 2s 内没收到 splash-done（Splash 未播/被跳过），自行触发。
+       Splash 最长 4.5s 兜底淡出，但常见 0.9~1.5s；2s 覆盖「已从 sessionStorage
+       seen 而未播」的场景，此时飞入应立即开始。 */
+    const fallback = window.setTimeout(fire, 2000)
+    const onEnd = e => {
+      if (e.animationName === 'arona-fly-in') box.classList.remove('arona-fly-in')
+    }
+    box.addEventListener('animationend', onEnd)
+    return () => {
+      window.removeEventListener('arona:splash-done', onDone)
+      window.clearTimeout(fallback)
+      box.removeEventListener('animationend', onEnd)
+    }
+  }, [])
+
   // 3D 视差：桌面跟随指针，移动端随设备姿态（陀螺仪），无传感器时自动摆动兜底
   useEffect(() => {
     const box = boxRef.current

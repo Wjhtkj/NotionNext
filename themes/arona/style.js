@@ -179,11 +179,10 @@ const Style = () => {
          早先用 0.99 实底压字，是因为 nav 的 backdrop-filter 会创建 backdrop
          root，把菜单的模糊采样域限制在 nav 内、够不到 banner——再高的 blur
          也糊不掉大字，只能靠不透明度硬压，观感像一块实板（"透明度不足"）。
-         现在抽屉展开时解除 nav 的 backdrop-filter（见移动端抽屉规则），菜单
-         blur 能直接作用于 banner，20px 弱毛玻璃即可把大字糊成不可读柔色块，
-         底色 0.47：背后色块高度透出、弱毛玻璃质感，菜单文字依旧清晰。
-         弱毛玻璃而非强模糊：模糊只作用于菜单面板本身，nav 展开时因此不再
-         需要实底补偿（改用半透明渐变），通透性观感前后一致。 */
+         现在把 nav 的毛玻璃移到 ::before 伪元素（见全局定义），nav 本体不再
+         创建 backdrop root，菜单 blur 能直接作用于 banner，20px 弱毛玻璃
+         即可把大字糊成不可读柔色块，底色 0.47：背后色块高度透出、弱毛玻璃
+         质感，菜单文字依旧清晰。nav 玻璃常驻不变，展开前后零突变。 */
       --glass-drawer-bg: rgba(250, 252, 255, 0.47);
       --glass-drawer-blur: 20px;
       --glass-drawer-saturate: 1.4;
@@ -393,13 +392,29 @@ const Style = () => {
          渐变仍以 foreground 收尾，保证白色导航文字始终有足够对比度。
          内高光 + 折射描边给"玻璃厚度"，底边一道亮线是标志性的边缘折射。 */
       background: linear-gradient(0.25turn, transparent, var(--glass-tint-strong) 25%), var(--triangle-background);
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      /* 毛玻璃放在 ::before 伪元素上，而不是 nav 本体。
+         原因：backdrop-filter 会让元素成为 backdrop root，把它后代的
+         backdrop-filter 采样域锁死在自身范围内。移动端抽屉菜单是 nav 的
+         后代，若 nav 带 backdrop-filter，菜单的模糊就够不到下方的 banner
+         大字（实测 blur 160px 都糊不掉，只能靠高不透明度硬压）。
+         把毛玻璃移到伪元素后：① nav 本体不再创建 backdrop root → 菜单能
+         独立采样 banner 大字并糊成柔色块；② 导航玻璃质感由伪元素照常提供，
+         展开前后完全一致，不需要「展开时解除 nav 模糊」那套切换（那套正是
+         用户反复反馈的「展开汉堡后导航栏突然改变」的根因）。 */
       box-shadow:
         0 0 8px rgba(var(--blue-shadow-color), 0.8),
         var(--glass-prism),
         inset 0 0 0 1px var(--glass-border),
         inset 0 -1px 0 var(--glass-highlight);
+    }
+    .arona-header nav::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
     }
     /* 右侧动作区（ThemeToggle + 汉堡 + 下拉面板，见 Header.js）。
        height:100% 是为了让下拉面板的 top:100% 正好落在 nav 底边
@@ -412,8 +427,9 @@ const Style = () => {
       height: 100%;
       flex-shrink: 0;
       /* 原先 6px，三个按钮（搜索/主题/汉堡）挤在一起显得局促；
-         放宽到 10px 给每个动作区一点呼吸空间。 */
-      gap: 10px;
+         先放宽到 10px，用户仍反馈图标太密，进一步到 14px 给每个动作区
+         充足呼吸空间。窄屏（≤400px）由下方媒体查询单独收紧到 10px 防溢出。 */
+      gap: 14px;
     }
     .arona-header .logo { display: flex; align-items: center; height: 100%; cursor: pointer; }
     .arona-header .logo a { display: flex; align-items: center; height: 100%; }
@@ -1019,29 +1035,15 @@ const Style = () => {
       /* 桌面端的 display:none 兜底在移动端要放开 */
       .arona-header .menu-backdrop { display: block; }
 
-      /* 抽屉展开时解除 nav 的 backdrop root。
-         nav 常驻 backdrop-filter 会把后代 .menu 的模糊采样域限制在 nav 内，
-         菜单就够不到下方的 banner 大字——实测即便 blur 160px 大字仍清晰，
-         只能靠底色不透明度硬压。展开期间临时解除，菜单 20px 弱毛玻璃即可
-         把大字糊成不可读柔色块，底色得以降到 0.47（极透 + 文字清晰）。
-         收起后由 .menu-drawer-open 的移除自动恢复 nav 玻璃，平时不受影响。
-         关键：解除 blur 后不再用实底渐变（那样展开瞬间导航栏会从毛玻璃
-         突变成实板、通透性观感断裂），改用半透明渐变——观感与平时玻璃
-         一致，展开前后导航栏同样通透；实测滚动时背后文字仅淡透、不影响
-         顶部图标可读性。 */
-      .arona-header.menu-drawer-open nav {
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-        background:
-          linear-gradient(0.25turn, rgba(240, 248, 255, 0.72), rgba(228, 242, 255, 0.77) 25%),
-          var(--triangle-background);
-      }
-      html.dark .arona-header.menu-drawer-open nav,
-      html[theme='dark'] .arona-header.menu-drawer-open nav {
-        background:
-          linear-gradient(0.25turn, rgba(24, 20, 36, 0.72), rgba(30, 26, 44, 0.77) 25%),
-          var(--triangle-background);
-      }
+      /* 导航栏毛玻璃已移到 ::before 伪元素（见全局定义），nav 本体不再
+         创建 backdrop root，因此不再需要「展开时解除 nav 模糊 + 换背景」——
+         那套切换正是用户反复反馈「展开汉堡导航栏突然改变」的根因。现在
+         展开前后导航栏完全一致；菜单因为脱离了 backdrop root，20px 弱
+         毛玻璃即可把 banner 大字糊成柔色块，底色保持 0.47 极透。
+
+         菜单跟随：抽屉改为 fixed 钉在视口（见 .menu 规则），层级在 nav
+         之下。抽屉展开时 Header.js 会锁背景滚动，nav 与菜单都不移动，
+         上滑不再出现「nav 隐藏了菜单却留在原地」的错位。 */
 
       /* 遮罩：fixed 铺满、盖住页面内容但压在抽屉之下。
          z-index 98 < 抽屉 99，且都在 nav（z-index 100）内。
@@ -1109,10 +1111,10 @@ const Style = () => {
         margin: 0;
         padding: 12px clamp(12px, 4vw, 18px) 16px;
         /* 纯玻璃材质：不要三角形纹路 / 虹彩 / 径向渐变等图案，只留玻璃本体——
-           半透明 tint + 抽屉专用弱毛玻璃 blur20/saturate1.4（展开时 nav 的
-           backdrop root 已解除，模糊能直接作用于 banner）+ 棱镜折射边 + 顶部高光。
-           通透感由 backdrop-filter 透出背后虚化色块表达，大字被糊成柔色，
-           菜单文字压在其上仍清晰。 */
+           半透明 tint + 抽屉专用弱毛玻璃 blur20/saturate1.4（nav 的毛玻璃在
+           ::before 伪元素上、nav 本体无 backdrop root，模糊能直接作用于 banner）
+           + 棱镜折射边 + 顶部高光。通透感由 backdrop-filter 透出背后虚化色块
+           表达，大字被糊成柔色，菜单文字压在其上仍清晰。 */
         background-color: var(--glass-drawer-bg);
         -webkit-backdrop-filter: blur(var(--glass-drawer-blur)) saturate(var(--glass-drawer-saturate));
         backdrop-filter: blur(var(--glass-drawer-blur)) saturate(var(--glass-drawer-saturate));
@@ -1542,6 +1544,21 @@ const Style = () => {
          （cur 逼近 target 已自带缓动），若再叠 0.26s transition 会让倾斜
          永远慢半拍、产生果冻感，且与陀螺仪高频更新打架。只保留 color 过渡。 */
       transition: color var(--arona-dur-slow) var(--arona-ease-inout);
+    }
+    /* 首页加载飞入（复刻 blog 子站 Banner 的 fade-blur-in）：
+       Splash 开屏淡出后，欢迎框从 scale 1.5 + blur 收敛到正常，0.8s。
+       用独立的 scale / filter 属性而非 transform —— transform 已被 3D
+       视差（rotateX/rotateY）逐帧占用，两者叠加会打架；scale 是独立属性，
+       与 transform 正交，动画期间 3D 倾斜照常生效。 */
+    .arona-welcome-box.arona-fly-in {
+      animation: arona-fly-in 800ms cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+    }
+    @keyframes arona-fly-in {
+      from { scale: 1.5; filter: blur(16px); opacity: 0; }
+      to { scale: 1; filter: blur(0); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .arona-welcome-box.arona-fly-in { animation: none; }
     }
     .arona-welcome-text {
       /* 由 span 改为 h1 后需显式清掉 h1 默认 margin-top，避免顶部多出空隙 */
@@ -3314,6 +3331,9 @@ const Style = () => {
       .arona-content pre { padding: 12px; border-radius: 12px; }
       .arona-content img { border-radius: 6px; }
       .arona-side-card { padding: 16px 14px; }
+      /* 窄屏把图标间距收回到 10px：logo(32) + 搜索(43) + 主题(32) +
+         汉堡(44) + 3×gap，14px 时总宽在 360px 下会挤，10px 留出余量。 */
+      .arona-header .nav-actions { gap: 10px; }
     }
 
     /* ---------- 矮屏（横屏手机 / 矮窗口） ----------

@@ -191,6 +191,27 @@ export const Header = props => {
     }
   }
 
+  /* 抽屉展开时锁住背景滚动（移动端）。
+     原因：nav 是 sticky、菜单是 fixed。以前上滑页面时 nav 随 header 滚出
+     视口（实测滚动 1000px 后 nav 的 y=-431），而 fixed 菜单仍钉在视口
+     y=70，两者错位 —— 用户看到「导航栏藏了、菜单却留在原地」。
+     标准做法是抽屉展开时锁背景（与多数移动端抽屉一致），菜单内部 ul 自带
+     overflow-y:auto 可独立滚动看长菜单。锁住后 nav 与菜单都不动，错位消失。
+     保存/恢复原 overflow，避免把 Splash 加载遮罩自己的锁清掉。 */
+  useEffect(() => {
+    if (!drawerOpen || !isMobile()) return undefined
+    const html = document.documentElement
+    const body = document.body
+    const prevHtml = html.style.overflow
+    const prevBody = body.style.overflow
+    html.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    return () => {
+      html.style.overflow = prevHtml
+      body.style.overflow = prevBody
+    }
+  }, [drawerOpen])
+
   /* 抽屉态下点击遮罩关闭。遮罩是独立元素（见 JSX），
      这里用捕获阶段监听，若点中它就收抽屉，不依赖冒泡到 document 的判断。 */
   useEffect(() => {
