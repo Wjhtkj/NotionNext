@@ -191,26 +191,14 @@ export const Header = props => {
     }
   }
 
-  /* 抽屉展开时锁住背景滚动（移动端）。
-     原因：nav 是 sticky、菜单是 fixed。以前上滑页面时 nav 随 header 滚出
-     视口（实测滚动 1000px 后 nav 的 y=-431），而 fixed 菜单仍钉在视口
-     y=70，两者错位 —— 用户看到「导航栏藏了、菜单却留在原地」。
-     标准做法是抽屉展开时锁背景（与多数移动端抽屉一致），菜单内部 ul 自带
-     overflow-y:auto 可独立滚动看长菜单。锁住后 nav 与菜单都不动，错位消失。
-     保存/恢复原 overflow，避免把 Splash 加载遮罩自己的锁清掉。 */
-  useEffect(() => {
-    if (!drawerOpen || !isMobile()) return undefined
-    const html = document.documentElement
-    const body = document.body
-    const prevHtml = html.style.overflow
-    const prevBody = body.style.overflow
-    html.style.overflow = 'hidden'
-    body.style.overflow = 'hidden'
-    return () => {
-      html.style.overflow = prevHtml
-      body.style.overflow = prevBody
-    }
-  }, [drawerOpen])
+  /* 抽屉展开后不锁背景滚动（用户要求）。
+     此前锁 html/body 的 overflow，是为了避免「nav 随 header 滚走、fixed 菜单
+     留在原地」的错位。现在改为让导航栏按既有 auto-hide 逻辑自然收起：nav 加
+     .nav-auto-hidden 时用 transform:translateY(-100%) 上移，而 transform 会让
+     nav 成为 fixed 后代（.menu / .menu-backdrop）的包含块 —— 菜单与遮罩随 nav
+     一起上移并渐隐，汉堡、导航、菜单三者同步，不再有错位。
+     因此这里不再改动 html/body 的 overflow，展开菜单后页面可正常滚动；
+     菜单内部 ul 自带 overflow-y:auto，长列表仍可独立滚动查看。 */
 
   /* 抽屉态下点击遮罩关闭。遮罩是独立元素（见 JSX），
      这里用捕获阶段监听，若点中它就收抽屉，不依赖冒泡到 document 的判断。 */
@@ -286,9 +274,12 @@ export const Header = props => {
   /* 顶栏随滚动方向收起 / 恢复（06）。
      rAF 合并滚动回调，每帧最多读一次 scrollY；6px 的方向阈值用来过滤
      触控板惯性滚动的细碎抖动，避免在临界点反复伸缩。
-     三种情况强制显示：页面顶部 96px 内、抽屉/下拉面板打开、向上滚动。
-     抽屉打开时必须显示 —— 遮罩是 fixed 且以 nav（backdrop-filter 使其成为
-     包含块）为参照，若此时把 nav 位移走，遮罩会跟着跑掉、点不中。 */
+     两种情况强制显示：页面顶部 96px 内、向上滚动。
+     ★ 抽屉/下拉面板打开时不再强制显示（用户要求）：展开菜单后页面照常
+       滚动，向下滚时 nav 正常收起、汉堡随之上移；因为遮罩与菜单都是 fixed
+       且以 nav（transform 使其成为包含块）为参照，三者会一起上移，不会
+       出现「导航藏了、菜单留在原地」的错位。想关闭菜单时向上轻滚，nav 与
+       汉堡即恢复，或点菜单项 / 遮罩关闭。 */
   useEffect(() => {
     if (!AUTO_HIDE) return
     const nav = navRef.current
@@ -300,7 +291,7 @@ export const Header = props => {
       const y = window.scrollY
       const dy = y - lastY
       lastY = y
-      if (drawerOpen || open || y < 96) {
+      if (y < 96) {
         nav.classList.remove('nav-auto-hidden')
       } else if (dy > 6) {
         nav.classList.add('nav-auto-hidden')
@@ -331,7 +322,7 @@ export const Header = props => {
       if (raf) cancelAnimationFrame(raf)
       nav.classList.remove('nav-auto-hidden')
     }
-  }, [AUTO_HIDE, drawerOpen, open])
+  }, [AUTO_HIDE])
 
   /* 把导航条的实测高度同步到根变量，供 Banner 欢迎框算顶部安全区。
      nav 在「宽屏但菜单放不下」时会被子菜单撑到 132px（不是设计稿的

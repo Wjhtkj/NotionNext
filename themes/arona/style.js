@@ -876,12 +876,21 @@ const Style = () => {
         transform var(--arona-dur-base) var(--arona-ease-out),
         opacity var(--arona-dur-fast) var(--arona-ease-inout);
     }
-    /* 06 向下滚收起。抽屉/下拉打开时 Header.js 会强制摘掉这个类：
-       遮罩是 fixed 且以 nav（backdrop-filter 包含块）为参照，
-       nav 一移位遮罩就跟着跑，点不中。 */
+    /* 06 向下滚收起。★ 抽屉/下拉打开时不再强制摘掉这个类（用户要求）：
+       展开菜单后页面照常滚动，向下滚 nav 正常收起、汉堡随之上移。
+       transform 会让 nav 成为 fixed 后代（菜单/遮罩）的包含块，三者同步
+       位移，不会出现「导航藏了、菜单留在原地」的错位。 */
     .arona-header nav.nav-auto-hidden {
       transform: translateY(-100%);
       opacity: 0;
+      pointer-events: none;
+    }
+    /* nav 收起（含 transform 上移 / sticky 滚出视口）时，整棵子树 opacity:0
+       视觉消失，但菜单/遮罩自身显式设了 pointer-events:auto，会残留成
+       「看不见却拦截点击」的幽灵层。这里随 nav 一起禁用，上滚恢复 nav 后
+       自动解禁，菜单仍可点。 */
+    .arona-header nav.nav-auto-hidden .menu,
+    .arona-header nav.nav-auto-hidden .menu-backdrop {
       pointer-events: none;
     }
     .arona-dropdown {
@@ -1041,9 +1050,10 @@ const Style = () => {
          展开前后导航栏完全一致；菜单因为脱离了 backdrop root，20px 弱
          毛玻璃即可把 banner 大字糊成柔色块，底色保持 0.47 极透。
 
-         菜单跟随：抽屉改为 fixed 钉在视口（见 .menu 规则），层级在 nav
-         之下。抽屉展开时 Header.js 会锁背景滚动，nav 与菜单都不移动，
-         上滑不再出现「nav 隐藏了菜单却留在原地」的错位。 */
+         菜单跟随：抽屉 fixed 钉在视口（见 .menu 规则），层级在 nav 之下。
+         ★ 展开后不锁背景滚动：向下滚时 nav 收起、汉堡上移（用户要求）。
+         nav 的 transform 使其成为 fixed 后代（菜单/遮罩）的包含块，
+         菜单与遮罩会跟随 nav 一起上移，同步收起，不留错位。 */
 
       /* 遮罩：fixed 铺满、盖住页面内容但压在抽屉之下。
          z-index 98 < 抽屉 99，且都在 nav（z-index 100）内。
