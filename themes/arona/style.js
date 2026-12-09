@@ -398,11 +398,12 @@ const Style = () => {
       border-bottom: solid 2px var(--foreground-color);
       border-left: solid 2px var(--foreground-color);
       border-right: solid 2px var(--foreground-color);
-      /* 极致玻璃导航：折射强度用 --glass token（比通用 --blur-val 高一档），
-         渐变仍以 foreground 收尾，保证白色导航文字始终有足够对比度。
-         内高光 + 折射描边给"玻璃厚度"，底边一道亮线是标志性的边缘折射。 */
-      /* 用导航专用 tint（比 --glass-tint-strong 更透），让 banner 图案透出 */
-      background: linear-gradient(0.25turn, transparent, var(--glass-nav-tint) 25%), var(--triangle-background);
+      /* 玻璃材质与主标题模块（.arona-info-box）对齐：统一走同一组 --glass
+         token + 虹彩层 --glass-iridescent，材质语言全站一致。差异只在"透光度"：
+         导航横跨 banner 顶部，须透出背后图案，故 tint 用更透的 --glass-nav-tint
+         并保留三角纹路；主标题压在大字上，用更强的 --glass-tint-strong。
+         材质相同、透明度按场景微调——不是简单照搬不透明度。 */
+      background: var(--glass-iridescent), linear-gradient(0.25turn, transparent, var(--glass-nav-tint) 25%), var(--triangle-background);
       /* 毛玻璃放在 ::before 伪元素上，而不是 nav 本体。
          原因：backdrop-filter 会让元素成为 backdrop root，把它后代的
          backdrop-filter 采样域锁死在自身范围内。移动端抽屉菜单是 nav 的
@@ -428,9 +429,9 @@ const Style = () => {
          铺满 inset:0 后在 nav 底部两个圆角处溢出，露出直角玻璃 → 视觉上
          "边缘错位"。inherit 后玻璃严格贴合 nav 圆角，边缘不再露出。 */
       border-radius: inherit;
-      /* 用导航专用 blur（比全局更强），透出的内容虚化得更柔 */
-      -webkit-backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-saturate));
-      backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-saturate));
+      /* 与主标题模块同款：blur/saturate 走全局 --glass token，材质语言统一 */
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
     }
     /* 右侧动作区（ThemeToggle + 汉堡 + 下拉面板，见 Header.js）。
        height:100% 是为了让下拉面板的 top:100% 正好落在 nav 底边
@@ -797,9 +798,11 @@ const Style = () => {
         border-color var(--arona-dur-slow) var(--arona-ease-inout),
         color var(--arona-dur-slow) var(--arona-ease-inout),
         /* 这条规则特异性高于 nav 的常规 transition，换肤的 420ms 里
-           若不把 transform/opacity 继续列上，此刻滚动收起会硬跳。 */
+           若不把 transform/opacity 继续列上，此刻滚动收起会硬跳。
+           时长/曲线与常规规则保持一致（此前 opacity 用 fast+ease-inout，
+           与 transform 不同步、收起偶有分段顿挫，现统一到 base+ease-out）。 */
         transform var(--arona-dur-base) var(--arona-ease-out),
-        opacity var(--arona-dur-fast) var(--arona-ease-inout);
+        opacity var(--arona-dur-base) var(--arona-ease-out);
     }
     /* 卡片类表面也要跟着变色，否则圆形揭幕 revealing 到它们时颜色是硬跳的。
        做法上的取舍：不新建 transition 列表，而是**沿用各表面自己的
@@ -888,9 +891,16 @@ const Style = () => {
        遮挡长文内容。宽度/居中完全沿用原盒模型，不改成 fixed。 */
     .arona-header nav {
       position: sticky;
+      /* 上滑收起卡顿修复①：常驻合成层提示。nav 频繁做 transform/opacity
+         动画，浏览器每次动画前临时分配 GPU 层会造成首帧"顿一下"；will-change
+         让它常驻合成层，动画纯 GPU 合成、不触发布局与重绘。 */
+      will-change: transform, opacity;
+      /* 卡顿修复②：transform 与 opacity 此前时长不一致（260ms / 160ms），
+         opacity 先结束 → 视觉上"先变透明、再上移"的分段顿挫。统一到同一
+         时长 + 同一缓动，淡出与上移同步进行，动画一气呵成。 */
       transition:
         transform var(--arona-dur-base) var(--arona-ease-out),
-        opacity var(--arona-dur-fast) var(--arona-ease-inout);
+        opacity var(--arona-dur-base) var(--arona-ease-out);
     }
     /* 06 向下滚收起。★ 抽屉/下拉打开时不再强制摘掉这个类（用户要求）：
        展开菜单后页面照常滚动，向下滚 nav 正常收起、汉堡随之上移。
@@ -900,6 +910,17 @@ const Style = () => {
       transform: translateY(-100%);
       opacity: 0;
       pointer-events: none;
+    }
+    /* 卡顿修复③（关键）：收起动画期间停掉两层 backdrop-filter 重采样。
+       nav::before(blur) 与 .menu(blur20) 在 nav 逐帧上移时，每帧都要按新位置
+       重新采样背景做高斯模糊——这是掉帧的主因。收起时整棵子树 opacity→0、
+       即将移出视口，玻璃质感已看不见，此刻关掉滤镜零视觉损失，却能让动画
+       变成纯 transform+opacity 合成、丝滑不掉帧。展开恢复时滤镜随 class 移除
+       立即回来。注意用 backdrop-filter 属性覆盖（非 display），过渡首尾一致。 */
+    .arona-header nav.nav-auto-hidden::before,
+    .arona-header nav.nav-auto-hidden .menu {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
     /* nav 收起（含 transform 上移 / sticky 滚出视口）时，整棵子树 opacity:0
        视觉消失，但菜单/遮罩自身显式设了 pointer-events:auto，会残留成
