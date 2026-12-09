@@ -31,36 +31,52 @@ export const WelcomeBox = () => {
   const social = siteConfig('ARONA_SOCIAL', [], CONFIG)
 
   /* 首页加载飞入（复刻 blog 子站 Banner 的 fade-blur-in）。
-     Splash 开屏淡出时会派发 'arona:splash-done'，收到后给欢迎框加 fly-in
-     class 触发 scale 1.5→1 + blur→清晰的 0.8s 动画。
-     若本次没有 Splash（同会话二次访问 / Splash 被跳过），则挂载后短延时
-     自行触发一次，保证首页飞入效果始终可见。动画结束移除 class 以便复用。 */
+     三条硬要求，逐条对应实现：
+      ① 消除「页面都加载好了又突然飞入」——欢迎框 SSR 首帧就带
+         arona-fly-pending 处于隐藏态（opacity0/scale1.5/blur16）。Splash
+         全屏遮罩期间它本就不可见，遮罩淡出后直接从隐藏态顺滑飞入，视觉
+         连续；不再出现「先正常显示→再跳回起点变形」的突兀。
+      ② 主标题等飞入动画播完才显示——主标题淡入走 CSS animation-delay
+         （见 style.js，延迟≈飞入时长），随 arona-fly-in 一起启动，无需 JS
+         监听 animationend，时序更稳、不会中途跳变。
+      ③ 每次加载主页都播放——不读 sessionStorage 去重；有 Splash 在播时
+         等 splash-done 再飞（否则被遮罩盖住看不到），无 Splash 时下一帧
+         立即飞。5s 安全兜底防止事件丢失导致永久隐藏。 */
   useEffect(() => {
     const box = boxRef.current
     if (!box) return undefined
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
-    let fired = false
-    const fire = () => {
-      if (fired) return
-      fired = true
-      box.classList.remove('arona-fly-in')
-      void box.offsetWidth // 强制重排，确保动画能重新触发
+
+    /* 无障碍降级：直接显示（含主标题），不播任何动画 */
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      box.classList.remove('arona-fly-pending')
+      return undefined
+    }
+
+    let started = false
+    let raf = 0
+    let safety = 0
+    const start = () => {
+      if (started) return
+      started = true
+      window.clearTimeout(safety)
+      window.removeEventListener('arona:splash-done', start)
+      box.classList.remove('arona-fly-pending')
+      void box.offsetWidth // 强制重排，确保隐藏起点样式真正应用过一次
       box.classList.add('arona-fly-in')
     }
-    const onDone = () => fire()
-    window.addEventListener('arona:splash-done', onDone)
-    /* 兜底：若 2s 内没收到 splash-done（Splash 未播/被跳过），自行触发。
-       Splash 最长 4.5s 兜底淡出，但常见 0.9~1.5s；2s 覆盖「已从 sessionStorage
-       seen 而未播」的场景，此时飞入应立即开始。 */
-    const fallback = window.setTimeout(fire, 2000)
-    const onEnd = e => {
-      if (e.animationName === 'arona-fly-in') box.classList.remove('arona-fly-in')
+
+    /* Splash 正在播 → 等它淡出派发事件；否则（二次访问/被跳过）下一帧立即飞入 */
+    if (document.documentElement.classList.contains('arona-splash-loading')) {
+      window.addEventListener('arona:splash-done', start)
+      safety = window.setTimeout(start, 5000)
+    } else {
+      raf = window.requestAnimationFrame(start)
     }
-    box.addEventListener('animationend', onEnd)
+
     return () => {
-      window.removeEventListener('arona:splash-done', onDone)
-      window.clearTimeout(fallback)
-      box.removeEventListener('animationend', onEnd)
+      if (raf) window.cancelAnimationFrame(raf)
+      window.clearTimeout(safety)
+      window.removeEventListener('arona:splash-done', start)
     }
   }, [])
 
@@ -208,7 +224,7 @@ export const WelcomeBox = () => {
 
   return (
     <div className='arona-welcome-container'>
-      <div className='arona-welcome-box' ref={boxRef} style={{ transform: 'rotateY(0deg) rotateX(0deg)' }}>
+      <div className='arona-welcome-box arona-fly-pending' ref={boxRef} style={{ transform: 'rotateY(0deg) rotateX(0deg)' }}>
         {description && (
           /* 首页唯一 h1：站点标语。列表卡片标题已改 h2，这里补上页面主标题，
              让标题层级完整（h1 → h2）。样式走类选择器，视觉不变。 */

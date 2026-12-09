@@ -162,6 +162,11 @@ const Style = () => {
       --glass-saturate: 2.2;
       --glass-tint: rgba(255, 255, 255, 0.22);
       --glass-tint-strong: rgba(255, 255, 255, 0.46);
+      /* 导航专用玻璃：tint 比全局 strong 更低、blur 略强。导航横跨整个
+         视口顶部，背后 banner 图案最该被透出；降 tint 让图案明显透出来
+         （"玻璃感"来自透出的内容），而不是靠高不透明度糊成实心块。 */
+      --glass-nav-tint: rgba(255, 255, 255, 0.34);
+      --glass-nav-blur: 38px;
       --glass-border: rgba(255, 255, 255, 0.78);
       --glass-highlight: rgba(255, 255, 255, 0.95);
       --glass-sheen: rgba(255, 255, 255, 0.78);
@@ -245,6 +250,11 @@ const Style = () => {
       --glass-saturate: 2.1;
       --glass-tint: rgba(38, 32, 54, 0.36);
       --glass-tint-strong: rgba(48, 40, 66, 0.54);
+      /* 导航专用玻璃：深色 banner 本身很暗，若再叠 0.54 的深紫 tint 会糊成
+         实心块、玻璃质感全无。降到 0.34 让背后三角纹路透出，blur 升到 36px
+         把透出的内容虚化得更柔——深浅主题都能看出"透"，而非实心色板。 */
+      --glass-nav-tint: rgba(44, 37, 61, 0.34);
+      --glass-nav-blur: 36px;
       --glass-border: rgba(190, 160, 240, 0.5);
       --glass-highlight: rgba(210, 185, 250, 0.78);
       --glass-sheen: rgba(190, 160, 240, 0.62);
@@ -391,7 +401,8 @@ const Style = () => {
       /* 极致玻璃导航：折射强度用 --glass token（比通用 --blur-val 高一档），
          渐变仍以 foreground 收尾，保证白色导航文字始终有足够对比度。
          内高光 + 折射描边给"玻璃厚度"，底边一道亮线是标志性的边缘折射。 */
-      background: linear-gradient(0.25turn, transparent, var(--glass-tint-strong) 25%), var(--triangle-background);
+      /* 用导航专用 tint（比 --glass-tint-strong 更透），让 banner 图案透出 */
+      background: linear-gradient(0.25turn, transparent, var(--glass-nav-tint) 25%), var(--triangle-background);
       /* 毛玻璃放在 ::before 伪元素上，而不是 nav 本体。
          原因：backdrop-filter 会让元素成为 backdrop root，把它后代的
          backdrop-filter 采样域锁死在自身范围内。移动端抽屉菜单是 nav 的
@@ -413,8 +424,13 @@ const Style = () => {
       inset: 0;
       z-index: -1;
       pointer-events: none;
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      /* 关键：继承 nav 的圆角（0 0 32px 32px）。此前伪元素是直角矩形，
+         铺满 inset:0 后在 nav 底部两个圆角处溢出，露出直角玻璃 → 视觉上
+         "边缘错位"。inherit 后玻璃严格贴合 nav 圆角，边缘不再露出。 */
+      border-radius: inherit;
+      /* 用导航专用 blur（比全局更强），透出的内容虚化得更柔 */
+      -webkit-backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-saturate));
     }
     /* 右侧动作区（ThemeToggle + 汉堡 + 下拉面板，见 Header.js）。
        height:100% 是为了让下拉面板的 top:100% 正好落在 nav 底边
@@ -1555,11 +1571,37 @@ const Style = () => {
          永远慢半拍、产生果冻感，且与陀螺仪高频更新打架。只保留 color 过渡。 */
       transition: color var(--arona-dur-slow) var(--arona-ease-inout);
     }
-    /* 首页加载飞入（复刻 blog 子站 Banner 的 fade-blur-in）：
-       Splash 开屏淡出后，欢迎框从 scale 1.5 + blur 收敛到正常，0.8s。
-       用独立的 scale / filter 属性而非 transform —— transform 已被 3D
-       视差（rotateX/rotateY）逐帧占用，两者叠加会打架；scale 是独立属性，
-       与 transform 正交，动画期间 3D 倾斜照常生效。 */
+    /* 首页加载飞入（复刻 blog 子站 Banner 的 fade-blur-in）。
+       三条要求对应：① pending 初始态 SSR 首帧即隐藏，杜绝「页面好了又
+       突然飞入」；② 主标题延迟到飞入完成后才淡入；③ JS 每次挂载都触发。 */
+    /* 初始隐藏态：用独立 scale / filter / opacity，不与 3D transform 打架。
+       6.5s CSS failsafe 兜底「JS 未执行」时也能显示（晚于 JS 的 5s safety；
+       正常路径下 pending 早已移除，此动画不会生效）。 */
+    .arona-welcome-box.arona-fly-pending {
+      opacity: 0;
+      scale: 1.5;
+      filter: blur(16px);
+      animation: arona-fly-failsafe 700ms ease-out 6.5s both;
+    }
+    @keyframes arona-fly-failsafe {
+      to { opacity: 1; scale: 1; filter: blur(0); }
+    }
+    /* 主标题默认隐藏；飞入开始后延迟 800ms（=飞入时长）才淡入，
+       确保「飞入动画播放完成后再显示主标题部件」。
+       pending 分支延迟 6.5s 与 failsafe 同步，供 JS 未执行的极端降级。 */
+    .arona-welcome-text { opacity: 0; }
+    .arona-fly-in .arona-welcome-text {
+      animation: arona-title-fade 400ms ease-out 800ms both;
+    }
+    .arona-fly-pending .arona-welcome-text {
+      animation: arona-title-fade 400ms ease-out 6.5s both;
+    }
+    @keyframes arona-title-fade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    /* 飞入动画：box 整体从 scale1.5 / blur16 / 透明 收敛到正常，0.8s。
+       both 保持首尾态，动画结束后停在正常显示。 */
     .arona-welcome-box.arona-fly-in {
       animation: arona-fly-in 800ms cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
     }
@@ -1568,7 +1610,13 @@ const Style = () => {
       to { scale: 1; filter: blur(0); opacity: 1; }
     }
     @media (prefers-reduced-motion: reduce) {
+      .arona-welcome-box.arona-fly-pending {
+        opacity: 1; scale: 1; filter: none; animation: none;
+      }
       .arona-welcome-box.arona-fly-in { animation: none; }
+      .arona-welcome-text,
+      .arona-fly-in .arona-welcome-text,
+      .arona-fly-pending .arona-welcome-text { opacity: 1; animation: none; }
     }
     .arona-welcome-text {
       /* 由 span 改为 h1 后需显式清掉 h1 默认 margin-top，避免顶部多出空隙 */
