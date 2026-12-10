@@ -86,7 +86,9 @@ export const WelcomeBox = () => {
     const info = infoRef.current
     if (!box || !info) return
     const MULTIPLE = 30
-    const MAX_TILT = 5
+    const MAX_TILT = 5          // 桌面指针视差上限（保持不变）
+    const MOBILE_MAX_TILT = 8   // 移动端陀螺仪上限：从 5° 提到 8°（用户要求更敏感）
+    const ORIENT_GAIN = 0.35    // 陀螺仪灵敏度：从 0.2 提到 0.35
     /* 渐变角度不用每帧都改。
        .arona-info-box 上有 backdrop-filter，改它自己的背景会让这块
        半透明玻璃每帧重新合成一次背后的模糊 —— 60fps 下这是本页最贵的
@@ -122,8 +124,9 @@ export const WelcomeBox = () => {
       // 陀螺仪未启用/未授权时，移动端给一段轻柔的自动 3D 摆动兜底
       if (coarse && !reduce && !orientOn) {
         const t = performance.now()
-        targetX = Math.sin(t / 1700) * 3
-        targetY = Math.cos(t / 2200) * 4
+        // 自动摆动兜底幅度同步加大，和陀螺仪更敏感的观感一致
+        targetX = Math.sin(t / 1700) * 4.5
+        targetY = Math.cos(t / 2200) * 6
       }
       curX += (targetX - curX) * 0.1
       curY += (targetY - curY) * 0.1
@@ -160,9 +163,9 @@ export const WelcomeBox = () => {
     const onOrient = e => {
       if (e.beta == null && e.gamma == null) return
       if (baseBeta === null) { baseBeta = e.beta || 0; baseGamma = e.gamma || 0 }
-      // gamma=左右倾 → rotateY；beta=前后倾 → rotateX；灵敏度 0.2，夹在 ±5°
-      targetX = clamp(-((e.beta || 0) - baseBeta) * 0.2, -MAX_TILT, MAX_TILT)
-      targetY = clamp(((e.gamma || 0) - baseGamma) * 0.2, -MAX_TILT, MAX_TILT)
+      // gamma=左右倾 → rotateY；beta=前后倾 → rotateX；灵敏度 0.35，夹在 ±8°
+      targetX = clamp(-((e.beta || 0) - baseBeta) * ORIENT_GAIN, -MOBILE_MAX_TILT, MOBILE_MAX_TILT)
+      targetY = clamp(((e.gamma || 0) - baseGamma) * ORIENT_GAIN, -MOBILE_MAX_TILT, MOBILE_MAX_TILT)
     }
     const enableOrient = () => {
       if (orientOn || reduce || typeof window.DeviceOrientationEvent === 'undefined') return
