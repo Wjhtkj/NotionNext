@@ -1,7 +1,7 @@
 import LazyImage from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import SmartLink from '@/components/SmartLink'
-import TwikooCommentCount from '@/components/TwikooCommentCount'
+import GitalkCommentCount from './GitalkCommentCount'
 import { siteConfig } from '@/lib/config'
 import CONFIG from '../config'
 
@@ -81,7 +81,7 @@ const BlogItem = ({ post }) => {
                 <SmartLink href={`/category/${post.category}`}>{post.category}</SmartLink>
               </>
             )}
-            <TwikooCommentCount post={post} />
+            <GitalkCommentCount post={post} />
           </div>
 
           {tags.length > 0 && (

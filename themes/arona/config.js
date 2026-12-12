@@ -84,10 +84,15 @@ const CONFIG = {
   // ===== 文章列表 =====
   ARONA_POST_LIST_COVER: true,
   ARONA_POST_LIST_STYLE: 'scroll', // 'scroll' 无限滚动 | 'page' 分页
+  // 列表评论数：Gitalk 版（读 GitHub Issues 评论数，Twikoo 计数器不适用于本站）
+  ARONA_GITALK_COMMENT_COUNT: true,
 
   // ===== 功能开关 =====
   ARONA_READING_PROGRESS: true,
   ARONA_SPLASH: true,
+  // 开屏皮肤：'ba' = BA-Motion 碎片收拢转场（蓝幕）；'plana' = 同款紫幕；'arona' = 原 SVG 呼吸开屏
+  // 两套皮肤共用同一套播放状态机 / sessionStorage 去重 / 慢网刹车 / 飞入衔接
+  ARONA_SPLASH_STYLE: 'ba',
   // 开屏动画的额外触发场景（组件内部读取，均可单独关闭）
   ARONA_SPLASH_ON_THEME: true, // URL 的 theme 参数变化时播放（切换博客主题）
   ARONA_SPLASH_ON_POST: true, // 首次进入文章页时播放（每篇一次）
