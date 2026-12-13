@@ -118,7 +118,10 @@ const Splash = () => {
     /* 页面是否加载就绪：文档 complete 且字体已加载完（字体没 API 视为就绪）。
        字体没加载完就淡出，正文会先显示回退字体再突然换字体，闪一下。 */
     const isPageReady = () => {
-      if (document.readyState !== 'complete') return false
+      // Next.js 页面常因长连接/延迟图片永远停在 interactive，等 complete
+      // 会把开屏一直吊到兜底超时（实测幕板卡 4.8s 才揭开）。
+      // interactive + 字体已加载即可视为可交互，动画按时自然播完。
+      if (document.readyState === 'loading') return false
       return !document.fonts || document.fonts.status === 'loaded'
     }
 
