@@ -93,9 +93,6 @@ const CONFIG = {
   // 开屏皮肤：'ba' = BA-Motion 碎片收拢转场（蓝幕）；'plana' = 同款紫幕；'arona' = 原 SVG 呼吸开屏
   // 两套皮肤共用同一套播放状态机 / sessionStorage 去重 / 慢网刹车 / 飞入衔接
   ARONA_SPLASH_STYLE: 'ba',
-  // 开屏皮肤：'ba' = BA-Motion 碎片收拢转场（蓝幕）；'plana' = 同款紫幕；'arona' = 原 SVG 呼吸开屏
-  // 两套皮肤共用同一套播放状态机 / sessionStorage 去重 / 慢网刹车 / 飞入衔接
-  ARONA_SPLASH_STYLE: 'ba',
   // 开屏动画的额外触发场景（组件内部读取，均可单独关闭）
   ARONA_SPLASH_ON_THEME: true, // URL 的 theme 参数变化时播放（切换博客主题）
   ARONA_SPLASH_ON_POST: true, // 首次进入文章页时播放（每篇一次）
