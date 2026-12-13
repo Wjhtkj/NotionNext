@@ -1607,12 +1607,12 @@ const Style = () => {
     @keyframes arona-fly-failsafe {
       to { opacity: 1; scale: 1; filter: blur(0); }
     }
-    /* 主标题默认隐藏；飞入开始后延迟 800ms（=飞入时长）才淡入，
-       确保「飞入动画播放完成后再显示主标题部件」。
+    /* 主标题默认隐藏；飞入开始后延迟 450ms（=飞入时长）才淡入，
+       确保「飞入动画播放完成后再显示主标题部件」。流畅优先：整体提速。
        pending 分支延迟 6.5s 与 failsafe 同步，供 JS 未执行的极端降级。 */
     .arona-welcome-text { opacity: 0; }
     .arona-fly-in .arona-welcome-text {
-      animation: arona-title-fade 400ms ease-out 800ms both;
+      animation: arona-title-fade 260ms ease-out 450ms both;
     }
     .arona-fly-pending .arona-welcome-text {
       animation: arona-title-fade 400ms ease-out 6.5s both;
@@ -1621,10 +1621,10 @@ const Style = () => {
       from { opacity: 0; }
       to { opacity: 1; }
     }
-    /* 飞入动画：box 整体从 scale1.5 / blur16 / 透明 收敛到正常，0.8s。
+    /* 飞入动画：box 整体从 scale1.5 / blur16 / 透明 收敛到正常，450ms。
        both 保持首尾态，动画结束后停在正常显示。 */
     .arona-welcome-box.arona-fly-in {
-      animation: arona-fly-in 800ms cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+      animation: arona-fly-in 450ms cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
     }
     @keyframes arona-fly-in {
       from { scale: 1.5; filter: blur(16px); opacity: 0; }

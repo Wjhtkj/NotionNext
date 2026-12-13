@@ -238,7 +238,7 @@ const Splash = () => {
           splashState.playing = false
           if (doneKey) done(doneKey)
           window.dispatchEvent(new Event('arona:splash-done'))
-        }, 350)
+        }, 200)
       }
 
       // canvas 按设备像素比适配，fit:cover 铺满任意视口
@@ -253,14 +253,23 @@ const Splash = () => {
       }
       fitCanvas()
 
-      const minShow = 900 + Math.floor(Math.random() * 200)
+      // 流畅优先：speed 1.6 加速动画本体（covered 0.57s→0.35s、揭开段 0.38s→0.24s）；
+      // 幕板停留 350~500ms；另设 800ms 硬上限——字体/资源慢时也不把开屏一直吊在幕板态。
+      const SPLASH_SPEED = 1.6
+      const minShow = 350 + Math.floor(Math.random() * 150)
+      const COVER_CAP = 800
 
       try {
         splashState.baAnim = BAMotion.play(canvas.getContext('2d'), timeline || 'arona', {
           fit: 'cover',
+          speed: SPLASH_SPEED,
           onCovered: () => new Promise(res => {
-            // 幕板盖住后再等页面 ready（至少 minShow 已过）才继续压扁揭开
-            const wait = () => (isPageReady() ? res() : setTimeout(wait, 120))
+            // 页面就绪即揭幕；但最多在幕板态停 COVER_CAP，避免字体慢时干等
+            const coveredAt = performance.now()
+            const wait = () => {
+              if (isPageReady() || performance.now() - coveredAt >= COVER_CAP) res()
+              else splashState.baReadyTimer = setTimeout(wait, 80)
+            }
             splashState.baReadyTimer = setTimeout(wait, minShow)
           })
         })
@@ -269,8 +278,8 @@ const Splash = () => {
         finishBA()
       }
 
-      // 兜底：最多挡 4.8s，防止 canvas 动画卡死
-      splashState.fallbackTimer = setTimeout(finishBA, 4800)
+      // 兜底：最多挡 3s，防止 canvas 动画卡死
+      splashState.fallbackTimer = setTimeout(finishBA, 3000)
     }
 
     /* 皮肤分发器：按 config 选 SVG 或 BA，BA 库不可用时自动回落 SVG */
