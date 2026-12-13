@@ -4,6 +4,14 @@ import { siteConfig } from '@/lib/config'
 import { useRouter } from 'next/router'
 import { useEffect, useRef } from 'react'
 import CONFIG from '../config'
+import * as BAMotionNS from '../lib/ba-motion'
+
+// UMD 模块在 webpack 下 default 可能是 api 本身或 {default:api}，做兼容解析
+const BAMotion =
+  BAMotionNS && (BAMotionNS.play ? BAMotionNS : BAMotionNS.default) &&
+  typeof (BAMotionNS.play ? BAMotionNS : BAMotionNS.default).play === 'function'
+    ? BAMotionNS.play ? BAMotionNS : BAMotionNS.default
+    : null
 
 /**
  * 开屏加载动画（复刻 Endless647 Splash.astro）
@@ -69,11 +77,14 @@ const splashState = {
   showTimer: null,
   fadeTimer: null,
   fallbackTimer: null,
-  readyCheckTimer: null
+  readyCheckTimer: null,
+  baAnim: null,
+  baReadyTimer: null
 }
 
 const Splash = () => {
   const ref = useRef(null)
+  const canvasRef = useRef(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -116,7 +127,7 @@ const Splash = () => {
        之前写，否则 effect 重挂载的第二轮看到标记会把正在播的动画关掉。
        改成加载遮罩：先立住，最小展示后轮询 ready，页面好了才淡出；
        4.5s 兜底强制淡出，避免某张图 / 字体卡死时把用户一直挡在外面。 */
-    const play = doneKey => {
+    const playSvg = doneKey => {
       if (splashState.playing) return
       splashState.playing = true
       splashState.finished = false
@@ -175,6 +186,98 @@ const Splash = () => {
 
       // 兜底：最多挡 4.5s，防止资源卡死
       splashState.fallbackTimer = setTimeout(fadeOut, 4500)
+    }
+
+    /* ---- BA-Motion 开屏（第二套皮肤）----
+       碎片三角收拢 → 满屏徽记幕板（此时 onCovered 暂停）→ 沿中线压扁揭开。
+       复用 splashState 状态机 / 去重 / 慢网刹车 / 飞入事件，与 SVG 皮肤共用一套收尾。 */
+    const playBA = (doneKey, timeline) => {
+      if (splashState.playing) return
+      // BA 库不可用（如打包差异）时回落到 SVG 皮肤，保证开屏永远有
+      if (!BAMotion || !canvasRef.current) {
+        playSvg(doneKey)
+        return
+      }
+      splashState.playing = true
+      splashState.finished = false
+
+      const canvas = canvasRef.current
+      splash.style.display = ''
+      splash.style.opacity = ''
+      splash.classList.add('arona-splash-on')
+      splash.classList.add('arona-splash-ba') // 显示 canvas、隐藏 SVG
+      document.documentElement.classList.add('arona-splash-loading')
+      document.documentElement.style.overflow = 'hidden'
+      document.body.style.overflow = 'hidden'
+      window.addEventListener('wheel', preventScroll, { passive: false })
+      window.addEventListener('touchmove', preventScroll, { passive: false })
+
+      const clearTimers = () => {
+        clearTimeout(splashState.fallbackTimer)
+        clearTimeout(splashState.baReadyTimer)
+        window.removeEventListener('wheel', preventScroll)
+        window.removeEventListener('touchmove', preventScroll)
+      }
+
+      const finishBA = () => {
+        if (splashState.finished) return
+        splashState.finished = true
+        try { splashState.baAnim && splashState.baAnim.cancel() } catch (e) {}
+        clearTimers()
+        splash.style.opacity = '0'
+        splashState.fadeTimer = setTimeout(() => {
+          splash.classList.remove('arona-splash-on')
+          splash.classList.remove('arona-splash-ba')
+          splash.style.display = 'none'
+          document.documentElement.classList.remove('arona-splash-loading')
+          document.documentElement.style.overflow = ''
+          document.body.style.overflow = ''
+          splashState.playing = false
+          if (doneKey) done(doneKey)
+          window.dispatchEvent(new Event('arona:splash-done'))
+        }, 350)
+      }
+
+      // canvas 按设备像素比适配，fit:cover 铺满任意视口
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const fitCanvas = () => {
+        const w = splash.clientWidth || window.innerWidth
+        const h = splash.clientHeight || window.innerHeight
+        canvas.width = Math.round(w * dpr)
+        canvas.height = Math.round(h * dpr)
+        canvas.style.width = w + 'px'
+        canvas.style.height = h + 'px'
+      }
+      fitCanvas()
+
+      const minShow = 900 + Math.floor(Math.random() * 200)
+
+      try {
+        splashState.baAnim = BAMotion.play(canvas.getContext('2d'), timeline || 'arona', {
+          fit: 'cover',
+          onCovered: () => new Promise(res => {
+            // 幕板盖住后再等页面 ready（至少 minShow 已过）才继续压扁揭开
+            const wait = () => (isPageReady() ? res() : setTimeout(wait, 120))
+            splashState.baReadyTimer = setTimeout(wait, minShow)
+          })
+        })
+        splashState.baAnim.finished.then(finishBA).catch(finishBA)
+      } catch (e) {
+        finishBA()
+      }
+
+      // 兜底：最多挡 4.8s，防止 canvas 动画卡死
+      splashState.fallbackTimer = setTimeout(finishBA, 4800)
+    }
+
+    /* 皮肤分发器：按 config 选 SVG 或 BA，BA 库不可用时自动回落 SVG */
+    const play = (doneKey, styleOverride) => {
+      const STYLE = styleOverride || siteConfig('ARONA_SPLASH_STYLE', 'arona', CONFIG)
+      if (STYLE === 'ba' || STYLE === 'plana') {
+        playBA(doneKey, STYLE === 'plana' ? 'plana' : 'arona')
+      } else {
+        playSvg(doneKey)
+      }
     }
 
     /* ---- 场景 1：首次访问（每会话一次 + 慢网刹车）----
@@ -239,6 +342,7 @@ const Splash = () => {
 
   return (
     <div id='arona-splash-container' className='arona-splash' ref={ref}>
+      <canvas className='arona-splash-canvas' ref={canvasRef} />
       <svg viewBox='0 0 1728 1117' preserveAspectRatio='xMinYMin slice' fill='none' xmlns='http://www.w3.org/2000/svg'>
         <g clipPath='url(#arona-splash-clip)'>
           <g className='triangle-group'>

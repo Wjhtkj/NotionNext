@@ -2291,6 +2291,15 @@ const Style = () => {
     html.dark .arona-splash .circle-path, html[theme='dark'] .arona-splash .circle-path { fill: #fee4ff; }
     html.dark .arona-splash .glow-color, html[theme='dark'] .arona-splash .glow-color { flood-color: #efe0fd; }
 
+    /* BA-Motion 开屏皮肤：canvas 默认隐藏，挂 .arona-splash-ba 后盖满并藏掉 SVG。
+       碎片期套件不画背景，用同款浅蓝渐变铺底防止底层业务区透出；
+       幕板期由 canvas 自己铺满，揭开后整个容器 display:none 露出业务区。 */
+    .arona-splash .arona-splash-canvas { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+    .arona-splash.arona-splash-ba { background: linear-gradient(160deg, #cfeaf6, #e8f2fb); }
+    .arona-splash.arona-splash-ba svg { display: none; }
+    .arona-splash.arona-splash-ba .arona-splash-canvas { display: block; }
+    html.dark .arona-splash.arona-splash-ba, html[theme='dark'] .arona-splash.arona-splash-ba { background: linear-gradient(160deg, #cfeaf6, #e8f2fb); }
+
     /* ==================================================================
        Cursor 点击特效 (Cursor.astro)
        ================================================================== */
