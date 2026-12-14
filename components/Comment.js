@@ -33,6 +33,8 @@ const Comment = ({ frontMatter, className }) => {
 
   useEffect(() => {
     // Check if the component is visible in the viewport
+    // rootMargin 提前 600px 预加载：用户滚到接近底部时 Gitalk 已开始加载，
+    // 避免「滚到底部才触发加载 → 再等 CDN/API」造成评论区半天空白。
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
@@ -40,7 +42,7 @@ const Comment = ({ frontMatter, className }) => {
           observer.unobserve(entry.target)
         }
       })
-    })
+    }, { rootMargin: '600px 0px' })
 
     if (commentRef.current) {
       observer.observe(commentRef.current)
