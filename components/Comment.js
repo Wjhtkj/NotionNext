@@ -25,7 +25,11 @@ const Comment = ({ frontMatter, className }) => {
   const COMMENT_GISCUS_REPO = siteConfig('COMMENT_GISCUS_REPO')
   const COMMENT_CUSDIS_APP_ID = siteConfig('COMMENT_CUSDIS_APP_ID')
   const COMMENT_UTTERRANCES_REPO = siteConfig('COMMENT_UTTERRANCES_REPO')
-  const COMMENT_GITALK_CLIENT_ID = siteConfig('COMMENT_GITALK_CLIENT_ID')
+  // 已切到 Twikoo：只要 Twikoo 后端已配置，就强制屏蔽 Gitalk，
+  // 避免 Vercel 残留的 NEXT_PUBLIC_COMMENT_GITALK_CLIENT_ID 环境变量让 GitHub 登录评论区复活。
+  const COMMENT_GITALK_CLIENT_ID = COMMENT_TWIKOO_ENV_ID
+    ? ''
+    : siteConfig('COMMENT_GITALK_CLIENT_ID')
   const COMMENT_WEBMENTION_ENABLE = siteConfig('COMMENT_WEBMENTION_ENABLE')
   const COMMENT_NOTION_ENABLE =
     siteConfig('COMMENT_NOTION_ENABLE') === true ||
