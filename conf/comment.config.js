@@ -4,7 +4,7 @@
  */
 module.exports = {
   COMMENT_HIDE_SINGLE_TAB:
-    process.env.NEXT_PUBLIC_COMMENT_HIDE_SINGLE_TAB || false, // Whether hide the tab when there's no tabs. 只有一个评论组件时是否隐藏切换组件的标签页
+    process.env.NEXT_PUBLIC_COMMENT_HIDE_SINGLE_TAB || true, // Whether hide the tab when there's no tabs. 只有一个评论组件时是否隐藏切换组件的标签页
 
   // NotionComments: use a Notion database as comment storage
   COMMENT_NOTION_ENABLE:
@@ -20,12 +20,12 @@ module.exports = {
     'https://cdnjs.cloudflare.com/ajax/libs/artalk/2.5.5/Artalk.css', // ArtalkServert css cdn
 
   // twikoo
-  COMMENT_TWIKOO_ENV_ID: process.env.NEXT_PUBLIC_COMMENT_ENV_ID || '', // TWIKOO后端地址 腾讯云环境填envId；Vercel环境填域名，教程：https://tangly1024.com/article/notionnext-twikoo
+  COMMENT_TWIKOO_ENV_ID: process.env.NEXT_PUBLIC_COMMENT_ENV_ID || 'https://comment.wjhtkjwz.eu.org', // TWIKOO后端地址 腾讯云环境填envId；Vercel环境填域名，教程：https://tangly1024.com/article/notionnext-twikoo
   COMMENT_TWIKOO_COUNT_ENABLE:
-    process.env.NEXT_PUBLIC_COMMENT_TWIKOO_COUNT_ENABLE || false, // 博客列表是否显示评论数
+    process.env.NEXT_PUBLIC_COMMENT_TWIKOO_COUNT_ENABLE || true, // 博客列表是否显示评论数
   COMMENT_TWIKOO_CDN_URL:
     process.env.NEXT_PUBLIC_COMMENT_TWIKOO_CDN_URL ||
-    'https://s4.zstatic.net/npm/twikoo@1.7.9/dist/twikoo.min.js', // twikoo客户端cdn
+    '/vendor/twikoo/twikoo.min.js', // twikoo客户端cdn（本地化，绕开国内不可达的CDN）
 
   // utterance
   COMMENT_UTTERRANCES_REPO:
@@ -69,7 +69,7 @@ module.exports = {
   // 建议不要直接写在仓库里，改用 Vercel 环境变量 NEXT_PUBLIC_COMMENT_GITALK_CLIENT_ID / _CLIENT_SECRET 注入
   COMMENT_GITALK_CLIENT_ID:
     process.env.NEXT_PUBLIC_COMMENT_GITALK_CLIENT_ID ||
-    '2f91230e24b1cdf159be', // e.g 20位ID ， 在gitalk后台获取
+    '', // 已切换 Twikoo，Gitalk 停用；保留环境变量覆盖以便回滚 // e.g 20位ID ， 在gitalk后台获取
   COMMENT_GITALK_CLIENT_SECRET:
     process.env.NEXT_PUBLIC_COMMENT_GITALK_CLIENT_SECRET ||
     'e43abb3ec9b23058ff3c1815045fadcf65392e8a', // e.g 40位ID， 在gitalk后台获取
