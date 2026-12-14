@@ -74,12 +74,15 @@ module.exports = {
     process.env.NEXT_PUBLIC_COMMENT_GITALK_CLIENT_SECRET ||
     'e43abb3ec9b23058ff3c1815045fadcf65392e8a', // e.g 40位ID， 在gitalk后台获取
   COMMENT_GITALK_DISTRACTION_FREE_MODE: false, // 类似facebook的无干扰模式
+  // Gitalk 静态资源本地化（public/vendor/gitalk）：jsdelivr 在国内常被墙/极慢，
+  // 组件串行 await CSS→JS，CDN 一卡评论区就永久空白。本地路径彻底摆脱外部依赖；
+  // 仍保留环境变量覆盖权重，需要时可用 NEXT_PUBLIC_* 指回 CDN。
   COMMENT_GITALK_JS_CDN_URL:
     process.env.NEXT_PUBLIC_COMMENT_GITALK_JS_CDN_URL ||
-    'https://cdn.jsdelivr.net/npm/gitalk@1/dist/gitalk.min.js', // gitalk客户端 js cdn
+    '/vendor/gitalk/gitalk.min.js', // gitalk客户端 js（本地）
   COMMENT_GITALK_CSS_CDN_URL:
     process.env.NEXT_PUBLIC_COMMENT_GITALK_CSS_CDN_URL ||
-    'https://cdn.jsdelivr.net/npm/gitalk@1/dist/gitalk.css', // gitalk客户端 css cdn
+    '/vendor/gitalk/gitalk.css', // gitalk客户端 css（本地）
 
   COMMENT_GITTER_ROOM: process.env.NEXT_PUBLIC_COMMENT_GITTER_ROOM || '', // gitter聊天室 see https://gitter.im/ 不需要则留空
   COMMENT_DAO_VOICE_ID: process.env.NEXT_PUBLIC_COMMENT_DAO_VOICE_ID || '', // DaoVoice http://dashboard.daovoice.io/get-started
