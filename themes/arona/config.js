@@ -84,8 +84,8 @@ const CONFIG = {
   // ===== 文章列表 =====
   ARONA_POST_LIST_COVER: true,
   ARONA_POST_LIST_STYLE: 'scroll', // 'scroll' 无限滚动 | 'page' 分页
-  // 列表评论数：Gitalk 版（读 GitHub Issues 评论数，Twikoo 计数器不适用于本站）
-  ARONA_GITALK_COMMENT_COUNT: true,
+  // 列表评论数：Twikoo 版（评论区已切换到 Twikoo，自包含 fetch 计数器）
+  ARONA_GITALK_COMMENT_COUNT: false,
 
   // ===== 功能开关 =====
   ARONA_READING_PROGRESS: true,
