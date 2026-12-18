@@ -191,6 +191,19 @@ const Style = () => {
       --glass-drawer-bg: rgba(250, 252, 255, 0.47);
       --glass-drawer-blur: 20px;
       --glass-drawer-saturate: 1.4;
+      /* 液态玻璃准则 · 新增材质 token（浅色档）
+         导航/汉堡共用同一组变量，深色档在下方覆盖同名变量即可，组件零改动。 */
+      /* 抽屉 squircle 图标底：极淡白渐变 + 内高光 + 底暗角，参考 iOS 图标的玻璃底座 */
+      --glass-icon-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.12));
+      --glass-icon-border: rgba(255, 255, 255, 0.7);
+      --glass-icon-highlight: rgba(255, 255, 255, 0.9);
+      --glass-icon-shadow: rgba(40, 135, 200, 0.28);
+      --glass-icon-color: var(--color-blue);
+      /* 明度分层的细分隔线（准则：白亮主文 + 灰副文 + 极细分隔线） */
+      --glass-divider: rgba(255, 255, 255, 0.55);
+      /* squircle 连续圆角：面板 22px、图标 26%，成套出现 */
+      --glass-panel-radius: 22px;
+      --glass-icon-radius: 26%;
     }
 
     /* ==================================================================
@@ -269,6 +282,15 @@ const Style = () => {
       --glass-drawer-bg: rgba(30, 26, 44, 0.47);
       --glass-drawer-blur: 20px;
       --glass-drawer-saturate: 1.4;
+      /* 液态玻璃准则 · 新增材质 token（深色档覆盖）——冷紫折射保留，深底上提亮边 */
+      --glass-icon-bg: linear-gradient(145deg, rgba(190, 160, 240, 0.32), rgba(120, 100, 160, 0.16));
+      --glass-icon-border: rgba(190, 160, 240, 0.55);
+      --glass-icon-highlight: rgba(210, 185, 250, 0.7);
+      --glass-icon-shadow: rgba(0, 0, 0, 0.5);
+      --glass-icon-color: var(--font-color-gold);
+      --glass-divider: rgba(190, 160, 240, 0.28);
+      --glass-panel-radius: 22px;
+      --glass-icon-radius: 26%;
     }
 
     /* ==================================================================
@@ -415,9 +437,13 @@ const Style = () => {
          用户反复反馈的「展开汉堡后导航栏突然改变」的根因）。 */
       box-shadow:
         0 0 8px rgba(var(--blue-shadow-color), 0.8),
+        0 6px 20px -8px var(--glass-shadow),
         var(--glass-prism),
         inset 0 0 0 1px var(--glass-border),
-        inset 0 -1px 0 var(--glass-highlight);
+        /* 准则法则2「厚度做在边」：底缘双高光——1px 主亮边 + 2px 柔光晕，
+           模拟玻璃切割面的厚度，不碰 tint 保持背后 banner 透出。 */
+        inset 0 -1px 0 var(--glass-highlight),
+        inset 0 -3px 6px -3px var(--glass-sheen);
     }
     .arona-header nav::before {
       content: '';
@@ -1166,11 +1192,14 @@ const Style = () => {
         -webkit-backdrop-filter: blur(var(--glass-drawer-blur)) saturate(var(--glass-drawer-saturate));
         backdrop-filter: blur(var(--glass-drawer-blur)) saturate(var(--glass-drawer-saturate));
         border: 1px solid var(--glass-border);
-        border-radius: 18px;
+        /* 准则法则3「连续圆角」：面板圆角走 token，成套 22px */
+        border-radius: var(--glass-panel-radius);
         box-shadow:
           var(--glass-prism),
           0 20px 50px rgba(0,0,0,0.5),
-          inset 0 1px 0 var(--glass-highlight);
+          inset 0 1px 0 var(--glass-highlight),
+          /* 底缘玻璃厚度：与导航同款双高光，材质语言一致 */
+          inset 0 -2px 5px -3px var(--glass-sheen);
         visibility: hidden;
         opacity: 0;
         /* 从上方 16px + 轻微缩小处滑入，指数缓动保留「浮起」质感。
@@ -1188,6 +1217,19 @@ const Style = () => {
         opacity: 1;
         transform: translateY(0) scale(1);
         pointer-events: auto;
+      }
+      /* 抽屉展开时淡出首页欢迎框，避免「记录折腾与分享」大字穿透玻璃面板
+         压在菜单项上（实测命中测试：欢迎框大字绘制层级高于半透明面板，
+         提高 tint/blur 也盖不住，只能让欢迎框让位）。用 :has 从根选择器
+         反向选中——欢迎框(.arona-welcome-container)与 header 是不同组件，
+         .menu-drawer-open 类只挂在 header 上、按常规后代选择器选不到它。
+         只改容器的 opacity/visibility，不碰 .arona-welcome-box 的飞入动画，
+         收起抽屉后自动恢复（实测 opacity 0→1、visibility hidden→visible）。 */
+      html:has(.arona-header.menu-drawer-open) .arona-welcome-container {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 180ms var(--arona-ease-inout), visibility 180ms;
       }
       /* 菜单项错峰入场：从左侧 14px 淡入，间隔 20ms 像水波依次展开。
          提速项时长 460ms→260ms、间隔 50ms→20ms，整组收尾约 380ms。 */
@@ -1216,7 +1258,8 @@ const Style = () => {
       }
       .arona-header .menu li {
         width: 100%;
-        border-bottom: 1px solid rgba(128, 128, 128, 0.14);
+        /* 准则法则5「信息靠对比分层」：分隔线主题化，替换原中性灰硬编码 */
+        border-bottom: 1px solid var(--glass-divider);
       }
       .arona-header .menu li:last-child { border-bottom: none; }
       /* 抽屉末尾的看板娘开关：仅移动端显示 */
@@ -1233,13 +1276,35 @@ const Style = () => {
         transform: scale(0.97);
         background: rgba(var(--blue-shadow-color), 0.22);
       }
-      /* 统一图标：每一项都有图标，宽度固定保证文字对齐 */
+      /* 统一图标：准则组件规范①「squircle 图标」——裸 FontAwesome 升级为
+         玻璃底座：渐变底 + 内高光 + 底暗角 + 细描边 + 悬浮阴影，
+         对应 iOS 图标的连续圆角质感。宽高固定保证文字对齐不塌行。 */
       .arona-header .menu li a .nav-item-icon {
-        width: 20px;
-        min-width: 20px;
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         text-align: center;
-        font-size: 15px;
-        opacity: 0.85;
+        font-size: 14px;
+        opacity: 1;
+        color: var(--glass-icon-color);
+        border-radius: var(--glass-icon-radius);
+        background: var(--glass-icon-bg);
+        border: 1px solid var(--glass-icon-border);
+        box-shadow:
+          inset 0 1px 0 var(--glass-icon-highlight),
+          inset 0 -4px 8px -4px var(--glass-icon-shadow),
+          0 2px 6px -2px var(--glass-icon-shadow);
+      }
+      /* 当前项：图标底座点亮，强化「所在位置」反馈 */
+      .arona-header .menu li a.active .nav-item-icon {
+        border-color: var(--glass-highlight);
+        box-shadow:
+          inset 0 1px 0 var(--glass-icon-highlight),
+          inset 0 -4px 8px -4px var(--glass-icon-shadow),
+          0 0 10px -2px var(--glass-icon-shadow);
       }
       /* 二级子菜单图标：比父级稍小、稍淡，建立层级 */
       .arona-header .menu li.has-sub > .sub-menu li a .sub-icon {
