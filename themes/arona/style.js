@@ -189,8 +189,11 @@ const Style = () => {
          即可把大字糊成不可读柔色块，底色 0.47：背后色块高度透出、弱毛玻璃
          质感，菜单文字依旧清晰。nav 玻璃常驻不变，展开前后零突变。 */
       --glass-drawer-bg: rgba(250, 252, 255, 0.47);
-      --glass-drawer-blur: 20px;
-      --glass-drawer-saturate: 1.4;
+      /* 抽屉模糊：20px→42px。此前菜单背景透得太清楚、像半透明塑料片，
+         提高 blur 把背后 banner 场景糊成柔色块，saturate 1.4→1.7 让透出的
+         色彩更饱满，玻璃感更强；tint 不动，保留通透。 */
+      --glass-drawer-blur: 42px;
+      --glass-drawer-saturate: 1.7;
       /* 液态玻璃准则 · 新增材质 token（浅色档）
          导航/汉堡共用同一组变量，深色档在下方覆盖同名变量即可，组件零改动。 */
       /* 抽屉 squircle 图标底：极淡白渐变 + 内高光 + 底暗角，参考 iOS 图标的玻璃底座 */
@@ -280,8 +283,9 @@ const Style = () => {
                      inset 0 -1px 0 -1px rgba(222, 196, 255, 0.4);
       --glass-iridescent: linear-gradient(115deg, rgba(120, 220, 255, 0.09) 0%, rgba(186, 150, 255, 0.08) 32%, rgba(255, 160, 220, 0.07) 60%, rgba(230, 205, 255, 0.06) 100%);
       --glass-drawer-bg: rgba(30, 26, 44, 0.47);
-      --glass-drawer-blur: 20px;
-      --glass-drawer-saturate: 1.4;
+      /* 抽屉模糊：与浅色档同源，20px→42px / saturate 1.4→1.7 */
+      --glass-drawer-blur: 42px;
+      --glass-drawer-saturate: 1.7;
       /* 液态玻璃准则 · 新增材质 token（深色档覆盖）——冷紫折射保留，深底上提亮边 */
       --glass-icon-bg: linear-gradient(145deg, rgba(190, 160, 240, 0.32), rgba(120, 100, 160, 0.16));
       --glass-icon-border: rgba(190, 160, 240, 0.55);
@@ -1196,10 +1200,12 @@ const Style = () => {
         border-radius: var(--glass-panel-radius);
         box-shadow:
           var(--glass-prism),
-          0 20px 50px rgba(0,0,0,0.5),
-          inset 0 1px 0 var(--glass-highlight),
-          /* 底缘玻璃厚度：与导航同款双高光，材质语言一致 */
-          inset 0 -2px 5px -3px var(--glass-sheen);
+          0 26px 64px -14px rgba(0,0,0,0.6),
+          /* 玻璃厚度：顶缘 2px 亮边（切割面上沿）+ 底缘 2px 亮边，
+             再叠一层底部柔光晕模拟玻璃向下收厚的折射，材质语言与导航一致 */
+          inset 0 2px 0 0 var(--glass-highlight),
+          inset 0 -3px 0 -1px var(--glass-highlight),
+          inset 0 -10px 18px -8px var(--glass-sheen);
         visibility: hidden;
         opacity: 0;
         /* 从上方 16px + 轻微缩小处滑入，指数缓动保留「浮起」质感。
@@ -1276,36 +1282,17 @@ const Style = () => {
         transform: scale(0.97);
         background: rgba(var(--blue-shadow-color), 0.22);
       }
-      /* 统一图标：准则组件规范①「squircle 图标」——裸 FontAwesome 升级为
-         玻璃底座：渐变底 + 内高光 + 底暗角 + 细描边 + 悬浮阴影，
-         对应 iOS 图标的连续圆角质感。宽高固定保证文字对齐不塌行。 */
+      /* 统一图标：裸 FontAwesome，不加任何底座/边框/阴影——用户要求图标
+         保持纯粹字形。固定宽度 + 居中保证各项文字对齐不塌行，仅此而已。 */
       .arona-header .menu li a .nav-item-icon {
-        width: 30px;
-        height: 30px;
-        min-width: 30px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        width: 20px;
+        min-width: 20px;
+        display: inline;
         text-align: center;
-        font-size: 14px;
-        opacity: 1;
-        color: var(--glass-icon-color);
-        border-radius: var(--glass-icon-radius);
-        background: var(--glass-icon-bg);
-        border: 1px solid var(--glass-icon-border);
-        box-shadow:
-          inset 0 1px 0 var(--glass-icon-highlight),
-          inset 0 -4px 8px -4px var(--glass-icon-shadow),
-          0 2px 6px -2px var(--glass-icon-shadow);
+        font-size: 16px;
+        opacity: 0.9;
       }
-      /* 当前项：图标底座点亮，强化「所在位置」反馈 */
-      .arona-header .menu li a.active .nav-item-icon {
-        border-color: var(--glass-highlight);
-        box-shadow:
-          inset 0 1px 0 var(--glass-icon-highlight),
-          inset 0 -4px 8px -4px var(--glass-icon-shadow),
-          0 0 10px -2px var(--glass-icon-shadow);
-      }
+      /* 当前项：仅靠文字高亮（父级 a 的 color）体现所在位置，图标本身不加底座 */
       /* 二级子菜单图标：比父级稍小、稍淡，建立层级 */
       .arona-header .menu li.has-sub > .sub-menu li a .sub-icon {
         width: 18px;
