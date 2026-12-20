@@ -1225,18 +1225,19 @@ const Style = () => {
         transform: translateY(0) scale(1);
         pointer-events: auto;
       }
-      /* 抽屉展开时淡出首页欢迎框，避免「记录折腾与分享」大字穿透玻璃面板
-         压在菜单项上（实测命中测试：欢迎框大字绘制层级高于半透明面板，
-         提高 tint/blur 也盖不住，只能让欢迎框让位）。用 :has 从根选择器
-         反向选中——欢迎框(.arona-welcome-container)与 header 是不同组件，
-         .menu-drawer-open 类只挂在 header 上、按常规后代选择器选不到它。
-         只改容器的 opacity/visibility，不碰 .arona-welcome-box 的飞入动画，
-         收起抽屉后自动恢复（实测 opacity 0→1、visibility hidden→visible）。 */
+      /* 抽屉展开时压暗首页欢迎框——保留标题可见（用户明确要求展开汉堡时
+         不隐藏标题），但降到半透明让位，避免「记录折腾与分享」大字穿透玻璃
+         面板压在菜单项上。实测：opacity 0 会完全藏掉标题；opacity .18 时
+         标题仍可辨认、菜单文字清晰、菜单命中测试顶层是 <a>（可点击）。
+         .arona-banner 是 transform 层叠上下文，z-index 降级压不下去，故走
+         容器透明度。:has 从根选择器反向选中——欢迎框与 header 是不同组件，
+         .menu-drawer-open 只挂在 header 上、常规后代选择器选不到。
+         pointer-events:none 让抽屉菜单正常接收点击；收起后自动恢复。 */
       html:has(.arona-header.menu-drawer-open) .arona-welcome-container {
-        opacity: 0;
-        visibility: hidden;
+        opacity: 0.18;
+        visibility: visible;
         pointer-events: none;
-        transition: opacity 180ms var(--arona-ease-inout), visibility 180ms;
+        transition: opacity 180ms var(--arona-ease-inout);
       }
       /* 菜单项错峰入场：从左侧 14px 淡入，间隔 20ms 像水波依次展开。
          提速项时长 460ms→260ms、间隔 50ms→20ms，整组收尾约 380ms。 */
