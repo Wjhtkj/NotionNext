@@ -188,12 +188,13 @@ const Style = () => {
          创建 backdrop root，菜单 blur 能直接作用于 banner，20px 弱毛玻璃
          即可把大字糊成不可读柔色块，底色 0.47：背后色块高度透出、弱毛玻璃
          质感，菜单文字依旧清晰。nav 玻璃常驻不变，展开前后零突变。 */
-      --glass-drawer-bg: rgba(250, 252, 255, 0.47);
-      /* 抽屉模糊：20px→42px。此前菜单背景透得太清楚、像半透明塑料片，
-         提高 blur 把背后 banner 场景糊成柔色块，saturate 1.4→1.7 让透出的
-         色彩更饱满，玻璃感更强；tint 不动，保留通透。 */
-      --glass-drawer-blur: 42px;
-      --glass-drawer-saturate: 1.7;
+      --glass-drawer-bg: rgba(250, 252, 255, 0.60);
+      /* 抽屉磨砂玻璃：tint 0.47→0.60、blur 42→60、saturate 1.7→1.2。
+         实测单靠 blur 到 90/120px 视觉几乎不变（Chromium 对大 blur 有钳制），
+         真正决定雾面感的是 tint + 低饱和：提 tint 压低背景对比、降 saturate
+         去掉鲜艳感，让桌子剪影糊成均匀雾面，同时保留色彩透出不是实板。 */
+      --glass-drawer-blur: 60px;
+      --glass-drawer-saturate: 1.2;
       /* 液态玻璃准则 · 新增材质 token（浅色档）
          导航/汉堡共用同一组变量，深色档在下方覆盖同名变量即可，组件零改动。 */
       /* 抽屉 squircle 图标底：极淡白渐变 + 内高光 + 底暗角，参考 iOS 图标的玻璃底座 */
@@ -282,10 +283,10 @@ const Style = () => {
                      inset -2px 0 0 -1px rgba(255, 150, 226, 0.46),
                      inset 0 -1px 0 -1px rgba(222, 196, 255, 0.4);
       --glass-iridescent: linear-gradient(115deg, rgba(120, 220, 255, 0.09) 0%, rgba(186, 150, 255, 0.08) 32%, rgba(255, 160, 220, 0.07) 60%, rgba(230, 205, 255, 0.06) 100%);
-      --glass-drawer-bg: rgba(30, 26, 44, 0.47);
-      /* 抽屉模糊：与浅色档同源，20px→42px / saturate 1.4→1.7 */
-      --glass-drawer-blur: 42px;
-      --glass-drawer-saturate: 1.7;
+      --glass-drawer-bg: rgba(30, 26, 44, 0.60);
+      /* 抽屉磨砂玻璃：与浅色档同源，tint 0.60 / blur 60 / saturate 1.2 */
+      --glass-drawer-blur: 60px;
+      --glass-drawer-saturate: 1.2;
       /* 液态玻璃准则 · 新增材质 token（深色档覆盖）——冷紫折射保留，深底上提亮边 */
       --glass-icon-bg: linear-gradient(145deg, rgba(190, 160, 240, 0.32), rgba(120, 100, 160, 0.16));
       --glass-icon-border: rgba(190, 160, 240, 0.55);
