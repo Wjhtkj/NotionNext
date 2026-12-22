@@ -79,6 +79,10 @@ export const Header = props => {
 
     let links = [{ icon: 'fas fa-home', name: locale?.NAV?.HOME || '首页', href: '/', show: true }]
 
+    /* 在线文档静态页入口。raw=true 表示用原生 <a> 整页跳转，
+       避免 Next <Link> 对 public 下的 .html 走客户端路由导致 404。 */
+    links.push({ icon: 'fas fa-file-lines', name: '文档', href: '/doc/index.html', show: true, raw: true })
+
     if (props.customNav) links = links.concat(props.customNav)
 
     if (siteConfig('CUSTOM_MENU') && props.customMenu) {
@@ -478,13 +482,23 @@ export const Header = props => {
                     (subs.length > 0 ? 'has-sub ' : '') +
                     (expandedSub === index ? 'sub-expanded' : '')
                   }>
-                  <SmartLink
-                    href={parentHref}
-                    onClick={closeDrawer}
-                    className={isActive(link.href) ? 'active' : ''}>
-                    <i className={`${itemIcon} nav-item-icon`} aria-hidden='true' />
-                    {link.name}
-                  </SmartLink>
+                  {link.raw ? (
+                    <a
+                      href={parentHref}
+                      onClick={closeDrawer}
+                      className={isActive(link.href) ? 'active' : ''}>
+                      <i className={`${itemIcon} nav-item-icon`} aria-hidden='true' />
+                      {link.name}
+                    </a>
+                  ) : (
+                    <SmartLink
+                      href={parentHref}
+                      onClick={closeDrawer}
+                      className={isActive(link.href) ? 'active' : ''}>
+                      <i className={`${itemIcon} nav-item-icon`} aria-hidden='true' />
+                      {link.name}
+                    </SmartLink>
+                  )}
                   {/* 子菜单展开用独立按钮，父项文字永远是链接、点了就跳。
                       原来在抽屉里把父项 click 直接 preventDefault 成「只展开」，
                       移动端点「往期整理」URL 完全不变，用户只会看到没反应。
