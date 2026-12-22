@@ -265,12 +265,6 @@ const nextConfig = {
           source: '/feed',
           destination: '/rss/feed.xml',
           permanent: true
-        },
-        // 在线文档静态页短路径
-        {
-          source: '/doc',
-          destination: '/doc/index.html',
-          permanent: false
         }
       ]
     },
@@ -314,6 +308,11 @@ const nextConfig = {
 
       return [
         ...langsRewrites,
+        // 在线文档静态页：地址栏保持 /doc，内部指向 public/doc/index.html
+        {
+          source: '/doc',
+          destination: '/doc/index.html'
+        },
         // RSS fallback: when static file doesn't exist, route to API
         {
           source: '/rss/feed.xml',

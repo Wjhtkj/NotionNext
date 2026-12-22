@@ -81,7 +81,7 @@ export const Header = props => {
 
     /* 在线文档静态页入口。raw=true 表示用原生 <a> 整页跳转，
        避免 Next <Link> 对 public 下的 .html 走客户端路由导致 404。 */
-    links.push({ icon: 'fas fa-file-lines', name: '文档', href: '/doc/index.html', show: true, raw: true })
+    links.push({ icon: 'fas fa-file-lines', name: '文档', href: '/doc', show: true, raw: true })
 
     if (props.customNav) links = links.concat(props.customNav)
 
