@@ -265,6 +265,12 @@ const nextConfig = {
           source: '/feed',
           destination: '/rss/feed.xml',
           permanent: true
+        },
+        // 在线文档静态页短路径
+        {
+          source: '/doc',
+          destination: '/doc/index.html',
+          permanent: false
         }
       ]
     },
