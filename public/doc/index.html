@@ -315,6 +315,9 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
   }
 
   async function openDoc(id) {
+    // 加载期间锁定输入，避免高延迟下把文字误写进上一份文档
+    $('titleInput').disabled = true;
+    quill.disable();
     const data = await req('/docs/' + encodeURIComponent(id));
     const d = data.doc;
     S.current = d;
@@ -331,12 +334,20 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
   }
 
   async function createDoc() {
-    if (S.dirty && S.current) await doSave(true);
-    const data = await req('/docs', 'POST', { title: '未命名文档', html: '<p><br></p>', text: '' });
-    await refresh();
-    await openDoc(data.doc.id);
-    $('titleInput').focus();
-    $('titleInput').select();
+    // 整个新建过程锁定编辑区，直到新文档加载完成
+    $('titleInput').disabled = true;
+    quill.disable();
+    $('newBtn').disabled = true;
+    try {
+      if (S.dirty && S.current) await doSave(true);
+      const data = await req('/docs', 'POST', { title: '未命名文档', html: '<p><br></p>', text: '' });
+      await refresh();
+      await openDoc(data.doc.id);
+      $('titleInput').focus();
+      $('titleInput').select();
+    } finally {
+      $('newBtn').disabled = false;
+    }
   }
   $('newBtn').addEventListener('click', createDoc);
   $('search').addEventListener('input', renderList);
