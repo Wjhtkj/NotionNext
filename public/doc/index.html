@@ -69,7 +69,8 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 #titleInput{width:100%;border:0;outline:none;background:none;font-size:32px;font-weight:600;letter-spacing:-.01em;line-height:1.35;margin:0 0 24px;padding:0}
 #titleInput::placeholder{color:#d0d0d4}
 /* Quill 2 把工具栏插在 #editor 之前作为兄弟节点，故用 .paper 范围选择器 */
-.paper .ql-toolbar.ql-snow{border:0;border-bottom:1px solid var(--line);padding:0 0 12px;margin:0 0 24px;display:flex;flex-wrap:wrap;gap:2px}
+/* 工具栏常驻：相对滚动容器 .sheet 吸顶，滚动正文时始终可见 */
+.paper .ql-toolbar.ql-snow{position:sticky;top:0;z-index:12;background:var(--bg);border:0;border-bottom:1px solid var(--line);padding:12px 0;margin:0 0 24px;display:flex;flex-wrap:wrap;gap:2px}
 #editor.ql-container.ql-snow{border:0;font-size:15px;font-family:var(--sans)}
 #editor .ql-editor{padding:0;min-height:50vh;line-height:1.9;color:var(--text)}
 #editor .ql-editor p{margin:0 0 1em}
@@ -198,11 +199,23 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     if (q && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q)) API = q.replace(/\/+$/, '');
   } catch {}
 
-  const S = { token: sessionStorage.getItem('doc_token') || '', docs: [], current: null, dirty: false, timer: null, saving: false, seq: 0 };
+  const S = {
+    token: sessionStorage.getItem('doc_token') || '',
+    docs: [], current: null, dirty: false, timer: null, saving: false, seq: 0,
+    clientId: (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)),
+    ws: null, rev: 0, collab: false, online: 0, reconnectTimer: null, retry: 0
+  };
 
   function setState(text, cls) {
     $('saveText').textContent = text;
     $('dot').className = 'dot' + (cls ? ' ' + cls : '');
+  }
+  function setMode(extra) {
+    $('modeText').textContent = extra || (
+      S.collab
+        ? `已连接服务器 · 实时同步${S.online > 1 ? `（${S.online} 人在线）` : ''}`
+        : '已连接服务器'
+    );
   }
   function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -238,7 +251,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
       sessionStorage.setItem('doc_token', pwd);
       $('lock').classList.add('hide');
       $('app').classList.remove('hide');
-      $('modeText').textContent = '已连接服务器';
+      setMode();
       await refresh();
     } catch (e) {
       S.token = old;
@@ -316,7 +329,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     $('confirm').classList.remove('show');
     try {
       await req('/docs/' + encodeURIComponent(id), 'DELETE');
-      if (S.current && S.current.id === id) { S.current = null; S.dirty = false; }
+      if (S.current && S.current.id === id) { closeWS(); S.current = null; S.dirty = false; }
       await refresh();
       setState('已删除');
     } catch (e) { setState('删除失败', 'err'); }
@@ -343,12 +356,14 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 
   async function openDoc(id) {
     // 加载期间锁定输入，避免高延迟下把文字误写进上一份文档
+    closeWS();
     $('titleInput').disabled = true;
     quill.disable();
     const data = await req('/docs/' + encodeURIComponent(id));
     const d = data.doc;
     S.current = d;
     S.dirty = false;
+    S.rev = 0;
     $('titleInput').value = d.title || '';
     $('titleInput').disabled = false;
     quill.enable();
@@ -358,6 +373,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     $('empty').classList.remove('show');
     renderList();
     setState('已同步');
+    connectWS();
   }
 
   async function createDoc() {
@@ -382,16 +398,41 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
   function markDirty() {
     if (!S.current) return;
     S.dirty = true;
+    // 协同在线时由 WebSocket 增量广播与服务端持久化接管，不走 REST 轮询保存
+    if (S.collab && S.ws && S.ws.readyState === WebSocket.OPEN) {
+      setState('同步中…', 'busy');
+      return;
+    }
     setState('保存中…', 'busy');
     clearTimeout(S.timer);
     S.timer = setTimeout(() => doSave(), 900);
   }
-  $('titleInput').addEventListener('input', markDirty);
-  quill.on('text-change', (delta, old, source) => { if (source === 'user') markDirty(); });
+  $('titleInput').addEventListener('input', () => {
+    if (S.collab && sendWS({ type: 'title', title: $('titleInput').value.trim() || '未命名文档' })) {
+      S.dirty = true;
+      return;
+    }
+    markDirty();
+  });
+  quill.on('text-change', (delta, old, source) => {
+    if (source !== 'user') return;
+    markDirty();
+    if (sendWS({ type: 'delta', delta, baseRev: S.rev })) setState('同步中…', 'busy');
+  });
 
   async function doSave(force) {
     if (!S.current || (!S.dirty && !force)) return;
     if (S.saving) { clearTimeout(S.timer); S.timer = setTimeout(() => doSave(), 300); return; }
+    // 协同在线：发一次快照持久化请求，避免 REST 覆盖其他设备的实时修改
+    if (S.collab && sendWS({
+      type: 'persist', rev: S.rev,
+      html: quill.root.innerHTML, text: quill.getText(),
+      title: $('titleInput').value.trim() || '未命名文档'
+    })) {
+      S.dirty = false;
+      setState('已同步');
+      return;
+    }
     S.saving = true;
     const id = S.current.id;
     const payload = {
@@ -427,6 +468,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
   });
 
   function logout() {
+    closeWS();
     sessionStorage.removeItem('doc_token');
     S.token = '';
     S.current = null;
@@ -438,6 +480,106 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     $('pwd').focus();
   }
   $('logoutBtn').addEventListener('click', logout);
+
+  // ===== 多设备实时协同（Durable Objects + WebSocket + Quill Delta OT） =====
+  function sendWS(msg) {
+    if (S.ws && S.ws.readyState === WebSocket.OPEN) {
+      S.ws.send(JSON.stringify(msg));
+      return true;
+    }
+    return false;
+  }
+  function closeWS() {
+    clearTimeout(S.reconnectTimer);
+    S.reconnectTimer = null;
+    if (S.ws) {
+      try { S.ws.onclose = null; S.ws.close(); } catch {}
+    }
+    S.ws = null;
+    S.collab = false;
+    S.online = 0;
+  }
+  function connectWS() {
+    if (!S.current || !S.token) return;
+    const id = S.current.id;
+    const u = new URL(API);
+    const proto = u.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = `${proto}//${u.host}/ws/${encodeURIComponent(id)}?token=${encodeURIComponent(S.token)}&cid=${encodeURIComponent(S.clientId)}`;
+    let ws;
+    try { ws = new WebSocket(url); } catch { return; }
+    S.ws = ws;
+    ws.addEventListener('open', () => {
+      S.retry = 0;
+      sendWS({
+        type: 'init', delta: quill.getContents(),
+        html: quill.root.innerHTML, text: quill.getText(),
+        title: $('titleInput').value.trim() || '未命名文档'
+      });
+      setMode('已连接服务器 · 同步中…');
+    });
+    ws.addEventListener('message', e => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      if (msg.type === 'welcome' || msg.type === 'presence') {
+        S.online = msg.clients || 1;
+        setMode();
+      } else if (msg.type === 'ready') {
+        S.rev = msg.rev || 0;
+        S.collab = true;
+        setMode();
+        setState('已同步');
+      } else if (msg.type === 'sync') {
+        quill.setContents(msg.delta || { ops: [] }, 'api');
+        S.rev = msg.rev || 0;
+        S.collab = true;
+        setMode();
+        setState('已同步');
+      } else if (msg.type === 'delta') {
+        quill.updateContents(msg.delta || { ops: [] }, 'api');
+        S.rev = msg.rev || 0;
+        S.collab = true;
+        setMode();
+        const t = new Date();
+        setState(`已实时同步 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`);
+      } else if (msg.type === 'title') {
+        if (document.activeElement !== $('titleInput')) {
+          $('titleInput').value = msg.title || '';
+          if (S.current) S.current.title = msg.title || '';
+          const meta = S.docs.find(d => d.id === S.current?.id);
+          if (meta) { meta.title = msg.title || ''; renderList(); }
+        }
+      } else if (msg.type === 'ack') {
+        S.rev = msg.rev;
+      } else if (msg.type === 'needPersist') {
+        if (msg.rev === S.rev) sendWS({
+          type: 'persist', rev: S.rev,
+          html: quill.root.innerHTML, text: quill.getText(),
+          title: $('titleInput').value.trim() || '未命名文档'
+        });
+      } else if (msg.type === 'external') {
+        // 外部 REST 更新后，以本地最新内容重新建立协同基线
+        sendWS({
+          type: 'init', delta: quill.getContents(),
+          html: quill.root.innerHTML, text: quill.getText(),
+          title: $('titleInput').value.trim() || '未命名文档'
+        });
+      } else if (msg.type === 'error') {
+        setState('同步异常', 'err');
+      }
+    });
+    ws.addEventListener('close', () => {
+      if (S.ws !== ws) return;
+      S.ws = null;
+      S.collab = false;
+      S.online = 0;
+      setMode('已连接服务器 · 重连中…');
+      const delay = Math.min(1200 * Math.pow(1.5, S.retry++), 8000);
+      S.reconnectTimer = setTimeout(() => {
+        if (S.current && S.token) connectWS();
+      }, delay);
+    });
+    ws.addEventListener('error', () => {});
+  }
 
   $('menuBtn').addEventListener('click', () => { $('aside').classList.add('open'); $('menuMask').classList.add('show'); });
   $('menuMask').addEventListener('click', () => { $('aside').classList.remove('open'); $('menuMask').classList.remove('show'); });
@@ -734,7 +876,7 @@ ${[1,2,3,4].map(n => `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:nam
       await req('/docs');
       $('lock').classList.add('hide');
       $('app').classList.remove('hide');
-      $('modeText').textContent = '已连接服务器';
+      setMode();
       await refresh();
     } catch (e) {
       logout();
