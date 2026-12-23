@@ -354,12 +354,16 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     }
   }
 
+  let openSeq = 0;
   async function openDoc(id) {
     // 加载期间锁定输入，避免高延迟下把文字误写进上一份文档
+    const seq = ++openSeq;
     closeWS();
     $('titleInput').disabled = true;
     quill.disable();
     const data = await req('/docs/' + encodeURIComponent(id));
+    // 首屏自动加载与用户切换文档并发时，丢弃已过期的加载结果，防止串文档
+    if (seq !== openSeq) return;
     const d = data.doc;
     S.current = d;
     S.dirty = false;
