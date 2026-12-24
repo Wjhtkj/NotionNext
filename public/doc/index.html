@@ -64,7 +64,8 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 .dot{width:6px;height:6px;border-radius:50%;background:#34c759}
 .dot.busy{background:#ff9f0a}
 .dot.err{background:var(--danger)}
-.sheet{flex:1;overflow-y:auto}
+.workspace{flex:1;display:flex;min-height:0}
+.sheet{flex:1;overflow-y:auto;min-width:0}
 .paper{max-width:760px;margin:0 auto;padding:56px 40px 120px}
 #titleInput{width:100%;border:0;outline:none;background:none;font-size:32px;font-weight:600;letter-spacing:-.01em;line-height:1.35;margin:0 0 24px;padding:0}
 #titleInput::placeholder{color:#d0d0d4}
@@ -99,6 +100,18 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 .paper .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before{content:'标题 2'}
 .paper .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="3"]::before{content:'标题 3'}
 .ql-snow .ql-tooltip{background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.08);border-radius:8px}
+/* 移除表格按钮（Quill 2 的 table blot 无法用键盘删除） */
+.tbl-del-btn{margin-left:auto;align-self:center;padding:5px 10px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--muted);white-space:nowrap;transition:background .15s,color .15s}
+.tbl-del-btn:hover:not(:disabled){background:var(--soft);color:var(--text)}
+.tbl-del-btn:disabled{opacity:.35;cursor:default}
+/* 独立注释栏 */
+.notes-pane{width:300px;flex:none;border-left:1px solid var(--line);background:var(--side);display:flex;flex-direction:column;min-height:0}
+.notes-head{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600}
+.notes-meta{margin-left:auto;font-size:11px;font-weight:400;color:var(--muted)}
+#notesInput{flex:1;width:100%;resize:none;border:0;outline:none;background:transparent;padding:16px;font-size:13px;line-height:1.85;color:var(--text);font-family:var(--sans)}
+#notesInput::placeholder{color:#c0c0c6}
+#notesInput:disabled{opacity:.5}
+body.notes-hidden .notes-pane{display:none}
 #empty{display:none;flex:1;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
 #empty.show{display:flex}
 
@@ -115,6 +128,10 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 #dropHint{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(255,255,255,.9);font-size:15px;color:var(--muted);letter-spacing:.04em}
 #dropHint.show{display:flex}
 
+@media(max-width:900px){
+  .notes-pane{position:fixed;top:52px;right:0;bottom:0;z-index:25;width:min(320px,86vw);box-shadow:-8px 0 30px rgba(0,0,0,.08);transform:translateX(100%);transition:transform .22s}
+  body.notes-open .notes-pane{transform:translateX(0)}
+}
 @media(max-width:720px){
   aside{width:190px}
   .paper{padding:32px 20px 80px}
@@ -162,16 +179,27 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
       <button id="menuBtn" class="icon-btn" style="display:none" aria-label="文档列表">☰</button>
       <span id="modeText" style="flex:1"></span>
       <div class="topbar-actions">
+        <button id="notesToggle" class="text-btn" title="显示/隐藏注释栏">注释</button>
         <button id="downloadBtn" class="text-btn" title="下载当前文档">↓ 下载</button>
         <span id="saveState"><span id="dot" class="dot"></span><span id="saveText">已同步</span></span>
       </div>
     </div>
-    <div id="empty">选择或新建一篇文档</div>
-    <div class="sheet" id="sheet">
-      <div class="paper">
-        <input id="titleInput" placeholder="无标题" autocomplete="off" spellcheck="false">
-        <div id="editor"></div>
+    <div class="workspace">
+      <div id="empty">选择或新建一篇文档</div>
+      <div class="sheet" id="sheet">
+        <div class="paper">
+          <input id="titleInput" placeholder="无标题" autocomplete="off" spellcheck="false">
+          <div id="editor"></div>
+        </div>
       </div>
+      <section class="notes-pane" id="notesPane" aria-label="注释栏">
+        <div class="notes-head">
+          <span>注释</span>
+          <span class="notes-meta" id="notesMeta">已同步</span>
+          <button id="notesCloseBtn" class="icon-btn" title="收起注释栏" aria-label="收起注释栏">×</button>
+        </div>
+        <textarea id="notesInput" placeholder="写点注释、排练备注…" spellcheck="false"></textarea>
+      </section>
     </div>
   </main>
 </div>
@@ -180,6 +208,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
   <button data-fmt="docx">Word 文档 (.docx)</button>
   <button data-fmt="html">网页 (.html)</button>
   <button data-fmt="md">Markdown (.md)</button>
+  <button data-fmt="notes">注释 (.txt)</button>
 </div>
 <div id="dropHint">松手导入文档</div>
 <div id="confirm"><span id="confirmText">删除这篇文档？</span><button id="confirmNo">取消</button><button id="confirmYes" class="yes">删除</button></div>
@@ -202,6 +231,8 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
   const S = {
     token: sessionStorage.getItem('doc_token') || '',
     docs: [], current: null, dirty: false, timer: null, saving: false, seq: 0,
+    notes: '', notesDirty: false, notesTimer: null,
+    notesVisible: !matchMedia('(max-width:900px)').matches,
     clientId: (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)),
     ws: null, rev: 0, collab: false, online: 0, reconnectTimer: null, retry: 0
   };
@@ -210,6 +241,18 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     $('saveText').textContent = text;
     $('dot').className = 'dot' + (cls ? ' ' + cls : '');
   }
+  function setNotesState(text) { $('notesMeta').textContent = text; }
+  function syncNotesPane(reset) {
+    const mobile = matchMedia('(max-width:900px)').matches;
+    if (reset) S.notesVisible = !mobile; // 桌面默认展开，移动端默认收起
+    document.body.classList.toggle('notes-hidden', !S.notesVisible);
+    document.body.classList.toggle('notes-open', S.notesVisible && mobile);
+    $('notesToggle').style.opacity = S.notesVisible ? '1' : '.6';
+  }
+  syncNotesPane(true);
+  matchMedia('(max-width:900px)').addEventListener('change', () => syncNotesPane(true));
+  $('notesToggle').addEventListener('click', () => { S.notesVisible = !S.notesVisible; syncNotesPane(); });
+  $('notesCloseBtn').addEventListener('click', () => { S.notesVisible = false; syncNotesPane(); });
   function setMode(extra) {
     $('modeText').textContent = extra || (
       S.collab
@@ -284,6 +327,82 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     const m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
     return `${m}-${day}`;
   }
+
+  // ===== 表格清理与移除 =====
+  // Quill 2 把 <table> 识别为 table-container blot，但不支持键盘删除，
+  // 因此空表格必须在 DOM 层清理；有内容表格移除时把单元格文本转为段落保留。
+  function stripEmptyTables(html) {
+    if (!html || !html.includes('<table')) return { html, removed: 0 };
+    const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+    let removed = 0;
+    doc.querySelectorAll('table').forEach(t => {
+      if (!t.textContent.replace(/\s+/g, '').length) { t.remove(); removed++; }
+    });
+    return { html: removed ? doc.querySelector('div').innerHTML : html, removed };
+  }
+  function cleanEmptyTablesFromCollab() {
+    const clean = stripEmptyTables(quill.root.innerHTML);
+    if (!clean.removed) return false;
+    quill.setContents(quill.clipboard.convert({ html: clean.html }), 'api');
+    sendWS({
+      type: 'htmlSync', html: clean.html, text: quill.getText(),
+      title: $('titleInput').value.trim() || '未命名文档', notes: S.notes
+    });
+    return true;
+  }
+  let tableBtn = null;
+  function syncTableBtn() {
+    if (tableBtn) tableBtn.disabled = !quill.root.querySelector('table');
+  }
+  function removeTable(tableEl) {
+    if (!S.current) return;
+    const all = [...quill.root.querySelectorAll('table')];
+    if (!all.length) return;
+    const target = tableEl && all.includes(tableEl) ? tableEl : all[all.length - 1];
+    const holder = document.createElement('div');
+    holder.innerHTML = quill.root.innerHTML;
+    const tables = [...holder.querySelectorAll('table')];
+    const idx = all.indexOf(target);
+    const t = tables[idx >= 0 ? idx : tables.length - 1];
+    if (!t) return;
+    const rows = [...t.querySelectorAll('tr')].map(tr =>
+      [...tr.children].filter(c => /^(td|th)$/i.test(c.tagName)).map(c => c.textContent.trim()).filter(Boolean).join('  |  ')
+    ).filter(Boolean);
+    t.insertAdjacentHTML('afterend', rows.map(line => `<p>${esc(line)}</p>`).join(''));
+    t.remove();
+    const newHtml = holder.innerHTML;
+    quill.setContents(quill.clipboard.convert({ html: newHtml }), 'api');
+    S.dirty = true;
+    syncTableBtn();
+    if (sendWS({
+      type: 'htmlSync', html: newHtml, text: quill.getText(),
+      title: $('titleInput').value.trim() || '未命名文档', notes: S.notes
+    })) {
+      setState('同步中…', 'busy');
+    } else {
+      clearTimeout(S.timer);
+      S.timer = setTimeout(() => doSave(true), 300);
+    }
+  }
+  const toolbarEl = document.querySelector('.paper .ql-toolbar.ql-snow');
+  if (toolbarEl) {
+    tableBtn = document.createElement('button');
+    tableBtn.type = 'button';
+    tableBtn.className = 'tbl-del-btn';
+    tableBtn.textContent = '移除表格';
+    tableBtn.title = '移除末尾表格（表格内容会转为段落保留）';
+    tableBtn.addEventListener('click', () => removeTable(null));
+    toolbarEl.appendChild(tableBtn);
+  }
+  quill.root.addEventListener('keydown', e => {
+    if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+    const sel = getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const n = sel.getRangeAt(0).commonAncestorContainer;
+    const el = n.nodeType === 1 ? n : n.parentElement;
+    const t = el && el.closest && el.closest('table');
+    if (t && quill.root.contains(t)) { e.preventDefault(); removeTable(t); }
+  });
 
   function renderList() {
     const kw = ($('search').value || '').trim().toLowerCase();
@@ -360,6 +479,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     const seq = ++openSeq;
     closeWS();
     $('titleInput').disabled = true;
+    $('notesInput').disabled = true;
     quill.disable();
     const data = await req('/docs/' + encodeURIComponent(id));
     // 首屏自动加载与用户切换文档并发时，丢弃已过期的加载结果，防止串文档
@@ -367,33 +487,46 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     const d = data.doc;
     S.current = d;
     S.dirty = false;
+    S.notesDirty = false;
     S.rev = 0;
     $('titleInput').value = d.title || '';
     $('titleInput').disabled = false;
+    S.notes = d.notes || '';
+    $('notesInput').value = S.notes;
+    $('notesInput').disabled = false;
+    setNotesState('已同步');
     quill.enable();
-    quill.clipboard.dangerouslyPasteHTML(d.html || '');
+    const clean = stripEmptyTables(d.html || '');
+    quill.clipboard.dangerouslyPasteHTML(clean.html || '<p><br></p>', 'silent');
     quill.setSelection(0, 0);
+    syncTableBtn();
     $('sheet').style.display = '';
     $('empty').classList.remove('show');
     renderList();
     setState('已同步');
+    if (clean.removed) {
+      // 自动清理历史残留的空表格，并回写 D1（只改 html，不碰正文其他字段与注释）
+      req('/docs/' + encodeURIComponent(id), 'PUT', { html: clean.html }).catch(() => {});
+    }
     connectWS();
   }
 
   async function createDoc() {
     // 整个新建过程锁定编辑区，直到新文档加载完成
     $('titleInput').disabled = true;
+    $('notesInput').disabled = true;
     quill.disable();
     $('newBtn').disabled = true;
     try {
       if (S.dirty && S.current) await doSave(true);
-      const data = await req('/docs', 'POST', { title: '未命名文档', html: '<p><br></p>', text: '' });
+      const data = await req('/docs', 'POST', { title: '未命名文档', html: '<p><br></p>', text: '', notes: '' });
       await refresh();
       await openDoc(data.doc.id);
       $('titleInput').focus();
       $('titleInput').select();
     } finally {
       $('newBtn').disabled = false;
+      $('notesInput').disabled = false;
     }
   }
   $('newBtn').addEventListener('click', createDoc);
@@ -419,22 +552,56 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     markDirty();
   });
   quill.on('text-change', (delta, old, source) => {
+    syncTableBtn();
     if (source !== 'user') return;
     markDirty();
     if (sendWS({ type: 'delta', delta, baseRev: S.rev })) setState('同步中…', 'busy');
   });
 
+  function markNotesDirty() {
+    if (!S.current) return;
+    S.notesDirty = true;
+    if (S.collab && sendWS({ type: 'notes', notes: S.notes })) {
+      setNotesState('同步中…');
+      return;
+    }
+    setNotesState('保存中…');
+    clearTimeout(S.notesTimer);
+    S.notesTimer = setTimeout(() => saveNotes(), 900);
+  }
+  async function saveNotes() {
+    if (!S.current || !S.notesDirty) return;
+    const id = S.current.id;
+    const notes = S.notes;
+    try {
+      await req('/docs/' + encodeURIComponent(id), 'PUT', { notes });
+      if (S.current && S.current.id === id) {
+        S.notesDirty = false;
+        setNotesState('已同步');
+      }
+    } catch (e) {
+      setNotesState(e.status === 401 ? '密码已失效' : '保存失败');
+      if (e.status === 401) logout();
+    }
+  }
+  $('notesInput').addEventListener('input', () => {
+    S.notes = $('notesInput').value;
+    markNotesDirty();
+  });
+
   async function doSave(force) {
-    if (!S.current || (!S.dirty && !force)) return;
+    if (!S.current || (!S.dirty && !S.notesDirty && !force)) return;
     if (S.saving) { clearTimeout(S.timer); S.timer = setTimeout(() => doSave(), 300); return; }
     // 协同在线：发一次快照持久化请求，避免 REST 覆盖其他设备的实时修改
     if (S.collab && sendWS({
       type: 'persist', rev: S.rev,
       html: quill.root.innerHTML, text: quill.getText(),
-      title: $('titleInput').value.trim() || '未命名文档'
+      title: $('titleInput').value.trim() || '未命名文档', notes: S.notes
     })) {
       S.dirty = false;
+      S.notesDirty = false;
       setState('已同步');
+      setNotesState('已同步');
       return;
     }
     S.saving = true;
@@ -442,13 +609,16 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     const payload = {
       title: $('titleInput').value.trim() || '未命名文档',
       html: quill.root.innerHTML,
-      text: quill.getText()
+      text: quill.getText(),
+      notes: S.notes
     };
     const seq = ++S.seq;
     try {
       await req('/docs/' + encodeURIComponent(id), 'PUT', payload);
       if (seq === S.seq && S.current && S.current.id === id) {
         S.dirty = false;
+        S.notesDirty = false;
+        setNotesState('已同步');
         S.current.title = payload.title;
         const meta = S.docs.find(d => d.id === id);
         if (meta) { meta.title = payload.title; meta.updatedAt = new Date().toISOString(); }
@@ -461,7 +631,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
       if (e.status === 401) logout();
     } finally {
       S.saving = false;
-      if (S.dirty) { clearTimeout(S.timer); S.timer = setTimeout(() => doSave(), 400); }
+      if (S.dirty || S.notesDirty) { clearTimeout(S.timer); S.timer = setTimeout(() => doSave(), 400); }
     }
   }
 
@@ -477,6 +647,10 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
     S.token = '';
     S.current = null;
     S.dirty = false;
+    S.notes = '';
+    S.notesDirty = false;
+    $('notesInput').value = '';
+    setNotesState('已同步');
     $('app').classList.add('hide');
     $('lock').classList.remove('hide');
     $('pwd').value = '';
@@ -517,7 +691,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
       sendWS({
         type: 'init', delta: quill.getContents(),
         html: quill.root.innerHTML, text: quill.getText(),
-        title: $('titleInput').value.trim() || '未命名文档'
+        title: $('titleInput').value.trim() || '未命名文档', notes: S.notes
       });
       setMode('已连接服务器 · 同步中…');
     });
@@ -530,21 +704,51 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
       } else if (msg.type === 'ready') {
         S.rev = msg.rev || 0;
         S.collab = true;
+        if (typeof msg.notes === 'string' && document.activeElement !== $('notesInput')) {
+          S.notes = msg.notes; $('notesInput').value = S.notes; S.notesDirty = false; setNotesState('已同步');
+        }
         setMode();
         setState('已同步');
       } else if (msg.type === 'sync') {
         quill.setContents(msg.delta || { ops: [] }, 'api');
         S.rev = msg.rev || 0;
         S.collab = true;
+        if (typeof msg.notes === 'string' && document.activeElement !== $('notesInput')) {
+          S.notes = msg.notes; $('notesInput').value = S.notes; S.notesDirty = false; setNotesState('已同步');
+        }
+        cleanEmptyTablesFromCollab();
+        syncTableBtn();
         setMode();
         setState('已同步');
       } else if (msg.type === 'delta') {
         quill.updateContents(msg.delta || { ops: [] }, 'api');
         S.rev = msg.rev || 0;
         S.collab = true;
+        cleanEmptyTablesFromCollab();
+        syncTableBtn();
         setMode();
         const t = new Date();
         setState(`已实时同步 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`);
+      } else if (msg.type === 'htmlSync') {
+        if (document.activeElement !== $('titleInput')) {
+          $('titleInput').value = msg.title || '';
+          if (S.current) S.current.title = msg.title || '';
+          const meta = S.docs.find(d => d.id === S.current?.id);
+          if (meta) { meta.title = msg.title || ''; renderList(); }
+        }
+        if (typeof msg.notes === 'string' && document.activeElement !== $('notesInput')) {
+          S.notes = msg.notes; $('notesInput').value = S.notes; S.notesDirty = false; setNotesState('已同步');
+        }
+        quill.setContents(quill.clipboard.convert({ html: msg.html || '<p><br></p>' }), 'api');
+        syncTableBtn();
+        S.rev = 0;
+        S.collab = true;
+        sendWS({
+          type: 'init', delta: quill.getContents(),
+          html: quill.root.innerHTML, text: quill.getText(),
+          title: $('titleInput').value.trim() || '未命名文档', notes: S.notes
+        });
+        setState('已实时同步');
       } else if (msg.type === 'title') {
         if (document.activeElement !== $('titleInput')) {
           $('titleInput').value = msg.title || '';
@@ -552,20 +756,27 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
           const meta = S.docs.find(d => d.id === S.current?.id);
           if (meta) { meta.title = msg.title || ''; renderList(); }
         }
+      } else if (msg.type === 'notes') {
+        if (document.activeElement !== $('notesInput')) {
+          S.notes = msg.notes || '';
+          $('notesInput').value = S.notes;
+          S.notesDirty = false;
+          setNotesState('已同步');
+        }
       } else if (msg.type === 'ack') {
         S.rev = msg.rev;
       } else if (msg.type === 'needPersist') {
         if (msg.rev === S.rev) sendWS({
           type: 'persist', rev: S.rev,
           html: quill.root.innerHTML, text: quill.getText(),
-          title: $('titleInput').value.trim() || '未命名文档'
+          title: $('titleInput').value.trim() || '未命名文档', notes: S.notes
         });
       } else if (msg.type === 'external') {
         // 外部 REST 更新后，以本地最新内容重新建立协同基线
         sendWS({
           type: 'init', delta: quill.getContents(),
           html: quill.root.innerHTML, text: quill.getText(),
-          title: $('titleInput').value.trim() || '未命名文档'
+          title: $('titleInput').value.trim() || '未命名文档', notes: S.notes
         });
       } else if (msg.type === 'error') {
         setState('同步异常', 'err');
@@ -848,6 +1059,8 @@ ${[1,2,3,4].map(n => `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:nam
         saveBlob(new Blob([exportHtml(title, html)], { type: 'text/html;charset=utf-8' }), safeName(title) + '.html');
       } else if (fmt === 'md') {
         saveBlob(new Blob([htmlToMd(html)], { type: 'text/markdown;charset=utf-8' }), safeName(title) + '.md');
+      } else if (fmt === 'notes') {
+        saveBlob(new Blob([S.notes || ''], { type: 'text/plain;charset=utf-8' }), safeName(title) + '_注释.txt');
       }
       setState('已导出');
     } catch (e) {
