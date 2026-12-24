@@ -704,7 +704,7 @@ body.notes-hidden .notes-pane{display:none}
       } else if (msg.type === 'ready') {
         S.rev = msg.rev || 0;
         S.collab = true;
-        if (typeof msg.notes === 'string' && document.activeElement !== $('notesInput')) {
+        if (typeof msg.notes === 'string') {
           S.notes = msg.notes; $('notesInput').value = S.notes; S.notesDirty = false; setNotesState('已同步');
         }
         setMode();
@@ -713,7 +713,7 @@ body.notes-hidden .notes-pane{display:none}
         quill.setContents(msg.delta || { ops: [] }, 'api');
         S.rev = msg.rev || 0;
         S.collab = true;
-        if (typeof msg.notes === 'string' && document.activeElement !== $('notesInput')) {
+        if (typeof msg.notes === 'string') {
           S.notes = msg.notes; $('notesInput').value = S.notes; S.notesDirty = false; setNotesState('已同步');
         }
         cleanEmptyTablesFromCollab();
@@ -736,7 +736,7 @@ body.notes-hidden .notes-pane{display:none}
           const meta = S.docs.find(d => d.id === S.current?.id);
           if (meta) { meta.title = msg.title || ''; renderList(); }
         }
-        if (typeof msg.notes === 'string' && document.activeElement !== $('notesInput')) {
+        if (typeof msg.notes === 'string') {
           S.notes = msg.notes; $('notesInput').value = S.notes; S.notesDirty = false; setNotesState('已同步');
         }
         quill.setContents(quill.clipboard.convert({ html: msg.html || '<p><br></p>' }), 'api');
@@ -757,12 +757,11 @@ body.notes-hidden .notes-pane{display:none}
           if (meta) { meta.title = msg.title || ''; renderList(); }
         }
       } else if (msg.type === 'notes') {
-        if (document.activeElement !== $('notesInput')) {
-          S.notes = msg.notes || '';
-          $('notesInput').value = S.notes;
-          S.notesDirty = false;
-          setNotesState('已同步');
-        }
+        // 注释为独立纯文本，采用最后写入者胜；即使本地输入框聚焦也应用远端值，保证最终一致
+        S.notes = msg.notes || '';
+        $('notesInput').value = S.notes;
+        S.notesDirty = false;
+        setNotesState('已同步');
       } else if (msg.type === 'ack') {
         S.rev = msg.rev;
       } else if (msg.type === 'needPersist') {
